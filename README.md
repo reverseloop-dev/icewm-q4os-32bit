@@ -48,33 +48,7 @@ comportamenti possono cambiare senza preavviso.
 
 > 🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛
 
-## ⚠️ Avviso RAM: 254 MB sono pochissimi
 
-IceWM è molto più leggero di labwc, ma **Xorg, Q4OS e un browser moderno**
-possono comunque esaurire 254 MB. Considera questa una prova di laboratorio.
-
-Consigli:
-
-- usare `--minimal` (automatico sotto 500 MB);
-- attivare **zram**;
-- **non** installare browser, FreeTube o Noctalia;
-- usare `xterm`;
-- chiudere le app prima di aprirne altre;
-- aspettarti swap, lentezza e possibile OOM.
-
-Comando consigliato:
-
-```sh
-./install.sh --minimal --browser none --no-freetube --yes
-```
-
-Override del profilo automatico:
-
-```sh
-ICEWM_Q4OS_FORCE_FULL=1 ./install.sh
-```
-
-<div align="center">
 
 ### 🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛
 
@@ -114,15 +88,7 @@ ispirato a KDE Oxygen.
 
 > 🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛
 
-## Cosa è stato rimosso e perché
 
-- **Cage e HUD Cage**: su X11 e 254 MB non portano benefici; erano un
-  compositor Wayland kiosk. Rimossi con FreeTube-Cage.
-- **Noctalia**: non supporta i386 ed è troppo pesante.
-- **FreeTube**: nessun pacchetto ufficiale i386.
-- **Waybar, Fuzzel, Mako, swaybg, wlogout, grim/slurp, swaylock**:
-  sostituiti da componenti X11 leggeri.
-- **labwc-screen-scaler (Rust)**: rimosso; su X11 si usa `xrandr`.
 
 > 🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛
 
@@ -151,39 +117,12 @@ parte da CD/floppy e passa alla chiavetta.
 3. scegli **USB**;
 4. avvia Q4OS 32-bit dalla chiavetta.
 
-> Plop **non ha un repository GitHub ufficiale**: solo plop.at.
-> Non usare fork o pacchetti di terze parti non verificati.
+
 
 <div align="center">
 
 # 🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛
 
-</div>
-
-## Installazione (TEST)
-
-One-liner:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/reverseloop-dev/icewm-q4os-32bit/main/bootstrap.sh | bash
-```
-
-Manuale:
-
-```sh
-git clone https://github.com/reverseloop-dev/icewm-q4os-32bit.git
-cd icewm-q4os-32bit
-./install.sh --plan        # piano pacchetti, non installa
-./install.sh               # installazione interattiva
-```
-
-Esempi:
-
-```sh
-./install.sh --theme blue --minimal --browser none --no-freetube --yes
-./install.sh --theme red --no-zram --yes
-./install.sh --help
-```
 
 > 🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛
 
