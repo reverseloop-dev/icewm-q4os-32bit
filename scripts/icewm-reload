@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# =============================================================================
+#  icewm-reload - rigenera menu/sfondo e ricarica IceWM
+# =============================================================================
+set -euo pipefail
+
+CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
+SHARE="${ICEWM_Q4OS_SHARE:-${XDG_DATA_HOME:-$HOME/.local/share}/icewm-q4os}"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/icewm-q4os"
+mkdir -p "$STATE"
+
+if [ -x "$SHARE/scripts/render-menu.py" ]; then
+    python3 "$SHARE/scripts/render-menu.py" --render >/dev/null 2>&1 || true
+    [ -f "$CONFIG/icewm/menu" ] && install -m 0644 "$CONFIG/icewm/menu" "$HOME/.icewm/menu"
+fi
+
+if [ -x "$HOME/.local/bin/icewm-theme-apply" ]; then
+    "$HOME/.local/bin/icewm-theme-apply" --quiet --no-reload >/dev/null 2>&1 || true
+fi
+
+if pgrep -x icewm >/dev/null 2>&1; then
+    icewm --restart >/dev/null 2>&1 ||
+        pkill -HUP -x icewm >/dev/null 2>&1 ||
+        printf 'Ricarica IceWM non riuscita: esci e rientra.\n' >&2
+fi
+
+if [ "${ICEWM_Q4OS_SILENT:-0}" != "1" ] &&
+    command -v notify-send >/dev/null 2>&1 && [ -n "${DISPLAY:-}" ]; then
+    notify-send -a "IceWM" "Desktop ricaricato" "Menu, temi e sfondo aggiornati" || true
+fi
+printf 'Menu e desktop ricaricati.\n'

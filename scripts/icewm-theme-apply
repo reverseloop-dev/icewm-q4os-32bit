@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# =============================================================================
+#  icewm-theme-apply - applica palette progetto, icone, sfondo e tema Nitrogen
+#  Uso: icewm-theme-apply [nordic-cobalt|muted-crimson|sage-emerald]
+# =============================================================================
+set -euo pipefail
+
+SHARE="${ICEWM_Q4OS_SHARE:-${XDG_DATA_HOME:-$HOME/.local/share}/icewm-q4os}"
+CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
+ICEWM_HOME="${ICEWM_HOME:-$HOME/.icewm}"
+QUIET=0
+RELOAD=1
+THEME=""
+
+for arg in "$@"; do
+    case "$arg" in
+        --quiet) QUIET=1 ;;
+        --no-reload) RELOAD=0 ;;
+        nordic-cobalt|muted-crimson|sage-emerald) THEME="$arg" ;;
+        *) printf 'Tema non valido: %s\n' "$arg" >&2; exit 2 ;;
+    esac
+done
+
+normalize_theme() {
+    case "${1,,}" in
+        blue|blu|nordic|nordic-cobalt) echo nordic-cobalt ;;
+        red|rosso|muted|muted-crimson|crimson) echo muted-crimson ;;
+        green|verde|sage|sage-emerald|emerald) echo sage-emerald ;;
+        *) return 1 ;;
+    esac
+}
+
+if [ -z "$THEME" ]; then
+    if [ -r "$CONFIG/icewm/theme-name" ]; then
+        THEME="$(tr -d '[:space:]' < "$CONFIG/icewm/theme-name")"
+    else
+        THEME="nordic-cobalt"
+    fi
+fi
+THEME="$(normalize_theme "$THEME")" || { printf 'Tema non valido.\n' >&2; exit 2; }
+
+mkdir -p "$ICEWM_HOME/themes" "$ICEWM_HOME" "$CONFIG/icewm" "$SHARE/wallpapers"
+
+# Tema Nitrogen: copia solo se la sorgente esiste; mai alterare gli XPM.
+if [ -d "$SHARE/themes/Nitrogen" ]; then
+    rm -rf "$ICEWM_HOME/themes/Nitrogen"
+    cp -a "$SHARE/themes/Nitrogen" "$ICEWM_HOME/themes/Nitrogen"
+    chmod -R u+rwX "$ICEWM_HOME/themes/Nitrogen" 2>/dev/null || true
+fi
+printf 'Theme = "Nitrogen/default.theme"\n' >"$ICEWM_HOME/theme"
+printf '%s\n' "$THEME" >"$CONFIG/icewm/theme-name"
+
+# Sfondo coordinato alla palette scelta.
+wallpaper="$SHARE/wallpapers/$THEME.png"
+if [ -f "$wallpaper" ]; then
+    if command -v feh >/dev/null 2>&1 && [ -n "${DISPLAY:-}" ]; then
+        feh --no-fehbg --bg-fill "$wallpaper" >/dev/null 2>&1 || true
+    fi
+fi
+
+# GTK/icone: settings.ini + GSettings quando disponibile.
+for gtk_dir in "$CONFIG/gtk-3.0" "$CONFIG/gtk-4.0"; do
+    mkdir -p "$gtk_dir"
+    if [ -r "$SHARE/templates/gtk-settings.ini" ]; then
+        cp "$SHARE/templates/gtk-settings.ini" "$gtk_dir/settings.ini"
+    fi
+done
+if command -v gsettings >/dev/null 2>&1; then
+    gsettings set org.gnome.desktop.interface icon-theme icewm-q4os >/dev/null 2>&1 || true
+fi
+
+if [ "$RELOAD" -eq 1 ] && command -v icewm >/dev/null 2>&1 &&
+    pgrep -x icewm >/dev/null 2>&1; then
+    icewm --restart >/dev/null 2>&1 || true
+fi
+[ "$QUIET" -eq 1 ] || printf 'Tema applicato: %s + Nitrogen\n' "$THEME"

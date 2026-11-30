@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# =============================================================================
+#  icewm-power-menu - menu sessione per IceWM (X11)
+#  Uso: icewm-power-menu [--action lock|logout|suspend|reboot|poweroff]
+# =============================================================================
+set -uo pipefail
+export PATH="$HOME/.local/bin:$PATH"
+
+notify() {
+    command -v notify-send >/dev/null 2>&1 || return 0
+    notify-send -a "IceWM sessione" "$1" "${2:-}" >/dev/null 2>&1 || true
+}
+
+error_dialog() {
+    if [ -n "${DISPLAY:-}" ] && command -v zenity >/dev/null 2>&1; then
+        zenity --error --title="IceWM" --text="$1" --width=420 2>/dev/null || true
+    else
+        notify "Errore sessione" "$1"
+    fi
+}
+
+confirm() {
+    local question="$1" answer
+    if [ -n "${DISPLAY:-}" ] && command -v zenity >/dev/null 2>&1; then
+        zenity --question --title="IceWM" --text="$question" \
+            --ok-label="Conferma" --cancel-label="Annulla" --width=420 2>/dev/null
+        return
+    fi
+    if [ -n "${DISPLAY:-}" ] && command -v dmenu >/dev/null 2>&1; then
+        answer="$(printf 'Si, conferma\nNo, annulla\n' | dmenu -p "Confermi? > " -l 3)" || return 1
+        [[ "$answer" == Si* ]]
+        return
+    fi
+    return 1
+}
+
+choose() {
+    local prompt="$1"; shift
+    [ "$#" -gt 0 ] || return 1
+    if [ -n "${DISPLAY:-}" ] && command -v dmenu >/dev/null 2>&1; then
+        printf '%s\n' "$@" | dmenu -p "$prompt > " -l 8
+        return
+    fi
+    if [ -n "${DISPLAY:-}" ] && command -v zenity >/dev/null 2>&1; then
+        zenity --list --title="IceWM — Sessione" --text="$prompt" \
+            --column="Azione" --width=420 --height=360 "$@"
+        return
+    fi
+    return 1
+}
+
+run_as_root() {
+    if [ "$(id -u)" -eq 0 ]; then "$@"; return; fi
+    if command -v pkexec >/dev/null 2>&1; then pkexec "$@"; return; fi
+    sudo "$@"
+}
+
+system_action() {
+    local action="$1"
+    case "$action" in
+        reboot|poweroff|suspend)
+            if command -v systemctl >/dev/null 2>&1; then
+                systemctl "$action" 2>/dev/null && return 0
+            fi
+            if command -v loginctl >/dev/null 2>&1; then
+                loginctl "$action" 2>/dev/null && return 0
+            fi
+            case "$action" in
+                reboot) run_as_root /sbin/reboot ;;
+                poweroff) run_as_root /sbin/poweroff ;;
+                suspend) run_as_root sh -c 'echo mem > /sys/power/state' ;;
+            esac
+            ;;
+        *) return 1 ;;
+    esac
+}
+
+do_action() {
+    local action="$1"
+    case "$action" in
+        lock)
+            if command -v slock >/dev/null 2>&1; then
+                slock
+            elif command -v i3lock >/dev/null 2>&1; then
+                i3lock -c 070d1a
+            else
+                error_dialog "Nessun blocco schermo installato (slock/i3lock)."
+            fi
+            ;;
+        logout)
+            confirm "Uscire dalla sessione IceWM?" || return 0
+            pkill -TERM -x icewm >/dev/null 2>&1 || true
+            ;;
+        suspend)
+            confirm "Sospendere il sistema?" || return 0
+            system_action suspend || error_dialog "Impossibile sospendere."
+            ;;
+        reboot)
+            confirm "Riavviare il sistema?" || return 0
+            system_action reboot || error_dialog "Impossibile riavviare."
+            ;;
+        poweroff)
+            confirm "Spegnere il sistema?" || return 0
+            system_action poweroff || error_dialog "Impossibile spegnere."
+            ;;
+    esac
+}
+
+action=""
+if [ "${1:-}" = "--action" ] && [ -n "${2:-}" ]; then
+    action="$2"
+elif [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    printf 'Uso: icewm-power-menu [--action lock|logout|suspend|reboot|poweroff]\n'
+    exit 0
+fi
+
+if [ -n "$action" ]; then
+    do_action "$action"
+    exit $?
+fi
+
+choice="$(choose "Sessione" "Blocca" "Esci" "Sospendi" "Riavvia" "Spegni")" || exit 0
+case "$choice" in
+    Blocca*) do_action lock ;;
+    Esci*) do_action logout ;;
+    Sospendi*) do_action suspend ;;
+    Riavvia*) do_action reboot ;;
+    Spegni*) do_action poweroff ;;
+esac

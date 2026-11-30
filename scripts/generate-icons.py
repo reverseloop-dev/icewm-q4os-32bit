@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """
-generate-icons.py - genera il set di icone SVG coordinato ai temi labwc-q4os.
+generate-icons.py - genera il set di icone SVG coordinato ai temi icewm-q4os.
 
 Nessuna icona scaricata: tutte le forme sono disegnate localmente, quindi il
 set e' originale, ridistribuibile e cambia colore insieme al tema.
 
 Uso:
-    generate-icons.py --all --themes-dir ~/.local/share/labwc-q4os/themes \
-        --output ~/.local/share/labwc-q4os/icons
+    generate-icons.py --all --themes-dir ~/.local/share/icewm-q4os/themes \
+        --output ~/.local/share/icewm-q4os/icons
     generate-icons.py --theme-conf .../nordic-cobalt/theme.conf --output ...
 """
 
@@ -266,8 +266,8 @@ def build_theme(conf: Path, output: Path) -> Path:
             )
 
     index = f"""[Icon Theme]
-Name=Labwc Q4OS {theme_name}
-Comment=Icone SVG coordinate al tema {theme_name} di labwc-q4os
+Name=IceWM Q4OS {theme_name}
+Comment=Icone SVG coordinate al tema {theme_name} di icewm-q4os
 Inherits=Adwaita,hicolor
 Example=folder
 Directories={','.join(f'scalable/{c}' for c in CONTEXTS)}
@@ -278,12 +278,12 @@ Directories={','.join(f'scalable/{c}' for c in CONTEXTS)}
         index += "Size=128\nType=Scalable\nMinSize=16\nMaxSize=512\n"
         index += f"Context={CONTEXT_NAMES[context]}\n\n"
     (theme_dir / "index.theme").write_text(index, encoding="utf-8")
-    (theme_dir / ".labwc-q4os-theme").write_text(theme_id + "\n", encoding="utf-8")
+    (theme_dir / ".icewm-q4os-theme").write_text(theme_id + "\n", encoding="utf-8")
     return theme_dir
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Genera icone SVG per labwc-q4os")
+    parser = argparse.ArgumentParser(description="Genera icone SVG per icewm-q4os")
     parser.add_argument("--all", action="store_true", help="genera tutti i temi")
     parser.add_argument("--themes-dir", type=Path, help="cartella dei temi")
     parser.add_argument("--theme-conf", type=Path, help="theme.conf singolo")

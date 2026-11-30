@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  labwc-q4os — installer completo per Q4OS / Debian
-#  https://github.com/reverseloop-dev/labwc-q4os
+#  icewm-q4os — installer completo per Q4OS / Debian
+#  https://github.com/reverseloop-dev/icewm-q4os-32bit
 #
 #  Installa e configura:
-#    labwc + Waybar + Fuzzel + swaybg + Mako + wlogout (o Noctalia v5)
+#    IceWM + taskbar nativa + tema Nitrogen (X11, niente Wayland)
 #    tre temi completi (blu, rosso tenue, verde salvia)
 #    tre sfondi moderni con firma reverseloop-dev
 #    menu dinamico con app preferite e help integrato
@@ -20,14 +20,14 @@ set -Eeuo pipefail
 IFS=$'\n\t'
 
 REPO_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-EXPECTED_ORIGIN="https://github.com/reverseloop-dev/labwc-q4os"
-if [ -d "$REPO_DIR/.git" ] && [ "${LABWC_Q4OS_ALLOW_UNVERIFIED:-0}" != "1" ]; then
+EXPECTED_ORIGIN="https://github.com/reverseloop-dev/icewm-q4os-32bit"
+if [ -d "$REPO_DIR/.git" ] && [ "${ICEWM_Q4OS_ALLOW_UNVERIFIED:-0}" != "1" ]; then
     repo_origin="$(git -C "$REPO_DIR" remote get-url origin 2>/dev/null || true)"
     case "$repo_origin" in
         "$EXPECTED_ORIGIN"|"$EXPECTED_ORIGIN.git") ;;
         *)
-            printf '[labwc-q4os] ERRORE: repository non attendibile: %s\n' "${repo_origin:-nessuno}" >&2
-            printf "Atteso: %s\nPer un fork consapevole: LABWC_Q4OS_ALLOW_UNVERIFIED=1\n" "$EXPECTED_ORIGIN" >&2
+            printf '[icewm-q4os] ERRORE: repository non attendibile: %s\n' "${repo_origin:-nessuno}" >&2
+            printf "Atteso: %s\nPer un fork consapevole: ICEWM_Q4OS_ALLOW_UNVERIFIED=1\n" "$EXPECTED_ORIGIN" >&2
             exit 1
             ;;
     esac
@@ -37,8 +37,8 @@ source "$REPO_DIR/scripts/lib.sh"
 
 CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
 APPDATA="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
-SHARE="${XDG_DATA_HOME:-$HOME/.local/share}/labwc-q4os"
-STATE="${XDG_STATE_HOME:-$HOME/.local/state}/labwc-q4os"
+SHARE="${XDG_DATA_HOME:-$HOME/.local/share}/icewm-q4os"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/icewm-q4os"
 BIN="$HOME/.local/bin"
 BACKUP_ROOT="$STATE/backups"
 BACKUP_KEEP=3
@@ -61,13 +61,11 @@ WANT_FREETUBE=""
 QUICK_UPDATE=""
 RESTORE_REQUESTED=0
 NO_RESTORE_PROMPT=0
-INSTALL_OPTIONS="${LABWC_Q4OS_OPTIONS:-/etc/labwc-q4os/install-options}"
+INSTALL_OPTIONS="${ICEWM_Q4OS_OPTIONS:-/etc/icewm-q4os/install-options}"
 PARAM_FLAGS=0
 SWAPPINESS_VALUE=""
 SKIP_APT=0
 FORCE_OS=0
-WANT_SDDM=""
-SDDM_ENABLED=0
 XKB_LAYOUT=""
 WANT_SHELL=""
 WANT_TERMINAL=""
@@ -78,7 +76,7 @@ LIST_BACKUPS=0
 
 usage() {
     cat <<'EOF'
-labwc-q4os — installer per Q4OS / Debian
+icewm-q4os — installer per Q4OS / Debian
 
 Uso: ./install.sh [opzioni]
 
@@ -89,7 +87,7 @@ Opzioni:
   --yes               Non chiedere conferma (zram, swappiness e SDDM su TDM;
                       tema corrente o blu)
   --zram / --no-zram  Attiva o disattiva zram senza prompt
-  --keyboard LAYOUT  Layout tastiera labwc/login (es. it, us, it,us)
+  --keyboard LAYOUT  Layout tastiera icewm/login (es. it, us, it,us)
   --touch             Installa tastiera su schermo (wvkbd) e gesti touch (lisgd)
   --no-touch          Disattiva la configurazione touchscreen
   --lookswitcher      Installa LookSwitcher, selettore temi per Trinity (solo Trinity)
@@ -107,8 +105,7 @@ Opzioni:
   --no-freetube       Non installare FreeTube
   --quick             Aggiorna senza domande, usando le opzioni salvate
   --configure         Chiedi comunque tutti i parametri prima di aggiornare
-  --shell NOME        Shell desktop: waybar|noctalia (default: waybar)
-  --terminal NOME     Terminale: foot|terminator (default: foot)
+  --terminal NOME     Terminale: xterm|terminator (default: xterm)
   --minimal           Solo pacchetti base, senza opzionali consigliati
   --plan, --dry-run   Mostra piano pacchetti e delta APT, senza installare
   --swappiness N      Imposta vm.swappiness a N (0-200)
@@ -118,15 +115,13 @@ Opzioni:
   --restore [ID]      Ripristina l'ultimo backup (o quello indicato) ed esce
   --list-backups      Elenca i backup disponibili ed esce
   --no-restore        Salta la domanda sul ripristino
-  --sddm              Installa e attiva SDDM se TDM non supporta Wayland
-  --keep-tdm          Non toccare il display manager (TDM resta attivo)
   --skip-apt          Non installare pacchetti (solo configurazione)
   --force-os          Procedi anche su distribuzioni non Debian/Q4OS
   -h, --help          Mostra questo aiuto
 
 Lo script va eseguito come utente normale, non come root: usera' sudo
 solo per apt e per i file di sistema. Le configurazioni esistenti vengono
-salvate in ~/.local/share/labwc-q4os/backups/.
+salvate in ~/.local/share/icewm-q4os/backups/.
 EOF
 }
 
@@ -180,10 +175,6 @@ while [ "$#" -gt 0 ]; do
         --no-freetube) WANT_FREETUBE=0; shift ;;
         --quick) QUICK_UPDATE=1; shift ;;
         --configure) QUICK_UPDATE=0; shift ;;
-        --shell)
-            [ "$#" -ge 2 ] || die "--shell richiede un valore (waybar|noctalia)"
-            WANT_SHELL="$2"; shift 2 ;;
-        --shell=*) WANT_SHELL="${1#*=}"; shift ;;
         --terminal)
             [ "$#" -ge 2 ] || die "--terminal richiede un valore (foot|terminator)"
             WANT_TERMINAL="$2"; shift 2 ;;
@@ -191,8 +182,6 @@ while [ "$#" -gt 0 ]; do
         --minimal) MINIMAL=1; shift ;;
         --plan|--dry-run) PLAN_ONLY=1; shift ;;
         --skip-apt) SKIP_APT=1; shift ;;
-        --sddm) WANT_SDDM=1; shift ;;
-        --keep-tdm) WANT_SDDM=0; shift ;;
         --force-os) FORCE_OS=1; shift ;;
         -h|--help) usage; exit 0 ;;
         *) die "Opzione sconosciuta: $1 (usa --help)" ;;
@@ -207,22 +196,15 @@ if [ -n "$WANT_BROWSER" ]; then
     esac
 fi
 
-if [ -n "$WANT_SHELL" ]; then
-    case "$WANT_SHELL" in
-        waybar|noctalia) ;;
-        *) die "Valore --shell non valido: $WANT_SHELL (waybar|noctalia)" ;;
-    esac
-fi
-
 if [ -n "$WANT_TERMINAL" ]; then
     WANT_TERMINAL="${WANT_TERMINAL,,}"
     case "$WANT_TERMINAL" in
-        foot|terminator) ;;
-        *) die "Valore --terminal non valido: $WANT_TERMINAL (foot|terminator)" ;;
+        xterm|terminator) ;;
+        *) die "Valore --terminal non valido: $WANT_TERMINAL (xterm|terminator)" ;;
     esac
 fi
 
-if [ -n "$THEME$ENABLE_ZRAM$ENABLE_SWAPPINESS$ENABLE_GRUB_1S$ENABLE_TOUCH$WANT_LOOKSWITCHER$WANT_XPQ4$WANT_SHELL$WANT_TERMINAL$WANT_SDDM$XKB_LAYOUT$WANT_BROWSER$WANT_QPDFVIEW$WANT_FREETUBE$SWAPPINESS_VALUE" ] ||
+if [ -n "$THEME$ENABLE_ZRAM$ENABLE_SWAPPINESS$ENABLE_GRUB_1S$ENABLE_TOUCH$WANT_LOOKSWITCHER$WANT_XPQ4$WANT_TERMINAL$XKB_LAYOUT$WANT_BROWSER$WANT_QPDFVIEW$WANT_FREETUBE$SWAPPINESS_VALUE" ] ||
     [ "$MINIMAL" -eq 1 ]; then
     PARAM_FLAGS=1
 fi
@@ -378,14 +360,15 @@ restore_copy() {
 # Backup delle versioni precedenti (senza manifest): mappa i nomi noti.
 legacy_backup_target() {
     case "$1" in
+        config/icewm-home/*) printf '%s/.icewm/%s\n' "$HOME" "${1#config/icewm-home/}" ;;
         config/*) printf '%s/%s\n' "$CONFIG" "${1#config/}" ;;
         system/grub.default) printf '/etc/default/grub\n' ;;
         system/keyboard) printf '/etc/default/keyboard\n' ;;
         system/zramswap) printf '/etc/default/zramswap\n' ;;
-        system/99-labwc-performance.conf) printf '/etc/sysctl.d/99-labwc-performance.conf\n' ;;
+        system/99-icewm-performance.conf) printf '/etc/sysctl.d/99-icewm-performance.conf\n' ;;
         system/keyd-default.conf) printf '/etc/keyd/default.conf\n' ;;
-        system/zz-labwc-q4os-chromium) printf '/etc/chromium.d/zz-labwc-q4os-chromium\n' ;;
-        system/labwc-q4os-extensions.json) printf '/etc/chromium/policies/managed/labwc-q4os-extensions.json\n' ;;
+        system/zz-icewm-q4os-chromium) printf '/etc/chromium.d/zz-icewm-q4os-chromium\n' ;;
+        system/icewm-q4os-extensions.json) printf '/etc/chromium/policies/managed/icewm-q4os-extensions.json\n' ;;
         system/firefox-esr-distribution-policies.json) printf '/etc/firefox-esr/policies/policies.json\n' ;;
         *) return 1 ;;
     esac
@@ -395,11 +378,11 @@ restore_target_allowed() {
     local target="$1"
     case "$target" in
         *..*) return 1 ;;
-        "$CONFIG"/*|"$APPDATA"/*) return 0 ;;
+        "$CONFIG"/*|"$APPDATA"/*|"$HOME/.icewm"/*) return 0 ;;
         /etc/default/grub|/etc/default/keyboard|/etc/default/zramswap|\
-        /etc/sysctl.d/99-labwc-performance.conf|/etc/keyd/default.conf|\
-        /etc/chromium.d/zz-labwc-q4os|\
-        /etc/chromium/policies/managed/labwc-q4os-extensions.json|\
+        /etc/sysctl.d/99-icewm-performance.conf|/etc/keyd/default.conf|\
+        /etc/chromium.d/zz-icewm-q4os|\
+        /etc/chromium/policies/managed/icewm-q4os-extensions.json|\
         /etc/firefox-esr/policies/policies.json)
             return 0 ;;
     esac
@@ -518,10 +501,10 @@ load_saved_options() {
     value="$(option_value THEME || true)"
     case "$value" in
         nordic-cobalt|muted-crimson|sage-emerald)
-            # Il tema vivo in ~/.config/labwc/theme ha priorità: le opzioni
+            # Il tema vivo in ~/.config/icewm/theme ha priorità: le opzioni
             # salvate non devono riportare il tema indietro (bug 1.28.4:
             # ogni aggiornamento veloce tornava a Nordic Cobalt).
-            if [ ! -s "$CONFIG/labwc/theme" ]; then THEME="$value"; fi
+            if [ ! -s "$CONFIG/icewm/theme-name" ]; then THEME="$value"; fi
             ;;
     esac
     value="$(option_value KEYBOARD || true)"
@@ -545,11 +528,6 @@ load_saved_options() {
     case "$value" in 0|1) WANT_QPDFVIEW="$value" ;; esac
     value="$(option_value FREETUBE || true)"
     case "$value" in 0|1) WANT_FREETUBE="$value" ;; esac
-    value="$(option_value KEEP_TDM || true)"
-    case "$value" in
-        1) WANT_SDDM=0 ;;
-        0) WANT_SDDM=1 ;;
-    esac
     return 0
 }
 
@@ -593,7 +571,7 @@ fi
 if [ "$ASSUME_YES" -eq 0 ] && [ -z "$QUICK_UPDATE" ] && [ "$PARAM_FLAGS" -eq 0 ] &&
     [ "$PLAN_ONLY" -eq 0 ] && [ -r "$INSTALL_OPTIONS" ] && [ -r /dev/tty ]; then
     quick_gui=""
-    if [ "${LABWC_Q4OS_NO_GUI:-0}" != "1" ]; then
+    if [ "${ICEWM_Q4OS_NO_GUI:-0}" != "1" ]; then
         quick_gui="$(gui_quick_prompt 2>/dev/null)" || true
     fi
     quick_grub="$(printf '%s\n' "$quick_gui" | sed -n 's/^GRUB=//p' | head -n1)"
@@ -628,8 +606,8 @@ esac
 # Conserva il terminale già scelto anche quando si riapre il wizard o si usa
 # --yes su un'installazione esistente.
 if [ -z "$WANT_TERMINAL" ]; then
-    if [ -r "$CONFIG/labwc/terminal" ]; then
-        WANT_TERMINAL="$(tr -d '[:space:]' < "$CONFIG/labwc/terminal")"
+    if [ -r "$CONFIG/icewm/terminal" ]; then
+        WANT_TERMINAL="$(tr -d '[:space:]' < "$CONFIG/icewm/terminal")"
     elif [ -r "$INSTALL_OPTIONS" ]; then
         WANT_TERMINAL="$(option_value TERMINAL || true)"
     fi
@@ -671,21 +649,17 @@ browser_label() {
 run_install_wizard() {
     [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || return 2
     command -v python3 >/dev/null 2>&1 || return 2
-    [ -x "$REPO_DIR/scripts/labwc-install-wizard" ] || return 2
+    [ -x "$REPO_DIR/scripts/icewm-install-wizard" ] || return 2
 
     local theme_default="${THEME:-}"
-    if [ -z "$theme_default" ] && [ -r "$CONFIG/labwc/theme" ]; then
-        theme_default="$(tr -d '[:space:]' < "$CONFIG/labwc/theme")"
+    if [ -z "$theme_default" ] && [ -r "$CONFIG/icewm/theme-name" ]; then
+        theme_default="$(tr -d '[:space:]' < "$CONFIG/icewm/theme-name")"
     fi
     [ -n "$theme_default" ] || theme_default="nordic-cobalt"
 
     local touch_now=0
-    [ -n "$("$REPO_DIR/scripts/labwc-touchscreen" 2>/dev/null | tr -d '[:space:]' || true)" ] &&
+    [ -n "$("$REPO_DIR/scripts/icewm-touchscreen" 2>/dev/null | tr -d '[:space:]' || true)" ] &&
         touch_now=1
-    local sddm_available=0
-    if [ "$DM_NAME" = "tdm" ] || [ "$DM_NAME" = "tdm-trinity" ]; then
-        sddm_available=1
-    fi
     local chromium_here=0 firefox_here=0
     if have chromium || have chromium-browser; then chromium_here=1; fi
     if have firefox-esr; then firefox_here=1; fi
@@ -698,22 +672,20 @@ run_install_wizard() {
             browser_default="chromium"
         fi
     fi
-    local shell_default="${WANT_SHELL:-waybar}"
-    local terminal_default="${WANT_TERMINAL:-foot}"
+    local shell_default="waybar"
+    local terminal_default="${WANT_TERMINAL:-xterm}"
     local look_default="${WANT_LOOKSWITCHER:-0}"
     local grub_available=0
     if [ -r /etc/default/grub ] && [ -n "$(grub_update_cmd)" ]; then
         grub_available=1
     fi
-    local sddm_default=0
-    if [ "$sddm_available" -eq 1 ]; then sddm_default=1; fi
     local trinity_here=0
     if command -v starttde >/dev/null 2>&1 || [ -d /etc/trinity ] ||
         dpkg -s tdebase-trinity >/dev/null 2>&1; then
         trinity_here=1
     fi
 
-    python3 "$REPO_DIR/scripts/labwc-install-wizard" \
+    python3 "$REPO_DIR/scripts/icewm-install-wizard" \
         --theme "$theme_default" --themes-dir "$REPO_DIR/configs/themes" \
         --keyboard "${XKB_LAYOUT:-$DETECTED_LAYOUT}" \
         --browser "$browser_default" --shell "$shell_default" \
@@ -722,8 +694,8 @@ run_install_wizard() {
         --grub "${ENABLE_GRUB_1S:-0}" --grub-available "$grub_available" \
         --lookswitcher "$look_default" --lookswitcher-available "$trinity_here" \
         --xpq4 "${WANT_XPQ4:-0}" --xpq4-available "$trinity_here" \
-        --qpdfview 1 --freetube 1 \
-        --sddm "$sddm_default" --sddm-available "$sddm_available" \
+        --qpdfview 1 --freetube 0 \
+        --sddm 0 --sddm-available 0 \
         --chromium-installed "$chromium_here" --firefox-installed "$firefox_here"
 }
 
@@ -733,8 +705,8 @@ apply_wizard_output() {
         case "$key" in
             BROWSER) case "$value" in chromium|firefox|both|none) WANT_BROWSER="$value" ;; esac ;;
             REMOVE_BROWSER) case "$value" in chromium|firefox) REMOVE_BROWSER="$value" ;; esac ;;
-            SHELL) case "$value" in waybar|noctalia) WANT_SHELL="$value" ;; esac ;;
-            TERMINAL) case "$value" in foot|terminator) WANT_TERMINAL="$value" ;; esac ;;
+            SHELL) WANT_SHELL=icewm ;;
+            TERMINAL) case "$value" in xterm|terminator) WANT_TERMINAL="$value" ;; esac ;;
             ZRAM) case "$value" in 0|1) ENABLE_ZRAM="$value" ;; esac ;;
             SWAPPINESS) case "$value" in 0|1) ENABLE_SWAPPINESS="$value" ;; esac ;;
             GRUB) case "$value" in 0|1) ENABLE_GRUB_1S="$value" ;; esac ;;
@@ -745,7 +717,6 @@ apply_wizard_output() {
             FREETUBE) case "$value" in 0|1) WANT_FREETUBE="$value" ;; esac ;;
             THEME) THEME="$value" ;;
             KEYBOARD) XKB_LAYOUT="$value" ;;
-            SDDM) case "$value" in 0|1) WANT_SDDM="$value" ;; esac ;;
         esac
     done <<< "$1"
 }
@@ -753,10 +724,10 @@ apply_wizard_output() {
 gui_quick_prompt() {
     [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || return 2
     command -v python3 >/dev/null 2>&1 || return 2
-    [ -x "$REPO_DIR/scripts/labwc-install-wizard" ] || return 2
+    [ -x "$REPO_DIR/scripts/icewm-install-wizard" ] || return 2
     local quick_theme="nordic-cobalt"
-    if [ -r "$CONFIG/labwc/theme" ]; then
-        quick_theme="$(tr -d '[:space:]' < "$CONFIG/labwc/theme" || true)"
+    if [ -r "$CONFIG/icewm/theme-name" ]; then
+        quick_theme="$(tr -d '[:space:]' < "$CONFIG/icewm/theme-name" || true)"
     fi
     case "$quick_theme" in
         nordic-cobalt|muted-crimson|sage-emerald) ;;
@@ -766,7 +737,7 @@ gui_quick_prompt() {
     if [ -r /etc/default/grub ] && [ -n "$(grub_update_cmd)" ]; then
         grub_available=1
     fi
-    python3 "$REPO_DIR/scripts/labwc-install-wizard" --quick-prompt \
+    python3 "$REPO_DIR/scripts/icewm-install-wizard" --quick-prompt \
         --theme "$quick_theme" --themes-dir "$REPO_DIR/configs/themes" \
         --grub "${ENABLE_GRUB_1S:-0}" --grub-available "$grub_available"
 }
@@ -774,11 +745,11 @@ gui_quick_prompt() {
 # -----------------------------------------------------------------------------
 # Controlli preliminari
 # -----------------------------------------------------------------------------
-if [ "$(id -u)" -eq 0 ] && [ "${LABWC_Q4OS_ALLOW_ROOT:-0}" != "1" ]; then
+if [ "$(id -u)" -eq 0 ] && [ "${ICEWM_Q4OS_ALLOW_ROOT:-0}" != "1" ]; then
     die "Non eseguire lo script come root. Usa un utente normale: verra' usato sudo."
 fi
 if [ "$(id -u)" -eq 0 ]; then
-    warn "Esecuzione root forzata da LABWC_Q4OS_ALLOW_ROOT=1 (solo test/container)."
+    warn "Esecuzione root forzata da ICEWM_Q4OS_ALLOW_ROOT=1 (solo test/container)."
 fi
 
 if ! command -v sudo >/dev/null 2>&1; then
@@ -809,31 +780,31 @@ case " $OS_ID $OS_LIKE " in
         ;;
 esac
 
+# Target: Q4OS / Debian 32-bit (i386), anche su Compaq Presario 700 (254 MB).
+ARCH="$(dpkg --print-architecture 2>/dev/null || uname -m)"
+IS_I386=0
+[ "$ARCH" = "i386" ] && IS_I386=1
+if [ "$IS_I386" -eq 1 ]; then
+    ok "Architettura: i386 (32-bit)"
+else
+    warn "Architettura rilevata: $ARCH. Il target è 32-bit/i386: procedo solo per test."
+fi
+MEM_TOTAL_KB="${ICEWM_Q4OS_MEM_TOTAL_KB:-$(awk '/^MemTotal:/ {print $2; exit}' /proc/meminfo 2>/dev/null || echo 0)}"
+LOW_RAM=0
+[ "${MEM_TOTAL_KB:-0}" -lt 512000 ] && LOW_RAM=1
+if [ "$LOW_RAM" -eq 1 ]; then
+    warn "RAM rilevata: $((MEM_TOTAL_KB / 1024)) MB. Profilo minimo per PC con poca RAM."
+    if [ "$MINIMAL" -eq 0 ] && [ "${ICEWM_Q4OS_FORCE_FULL:-0}" != "1" ]; then
+        MINIMAL=1
+        info "Attivato automaticamente --minimal per RAM < 500 MB (override: ICEWM_Q4OS_FORCE_FULL=1)."
+    fi
+fi
+
 DM_NAME=""
 if [ -e /etc/systemd/system/display-manager.service ]; then
     DM_NAME="$(basename "$(readlink -f /etc/systemd/system/display-manager.service)" .service)"
 elif [ -r /etc/X11/default-display-manager ]; then
     DM_NAME="$(basename "$(cat /etc/X11/default-display-manager 2>/dev/null)" )"
-fi
-
-# Login gestito da SDDM con tema Plasma/Breeze (tipico di Q4OS Plasma)?
-# In quel caso va forzato il nostro tema e la sessione Labwc, altrimenti
-# labwc puo' avviarsi senza configurazione (schermo nero, menu minimo).
-PLASMA_LOGIN=0
-if command -v sddm >/dev/null 2>&1 &&
-    { [ -f /usr/share/wayland-sessions/plasma.desktop ] ||
-      [ -f /usr/share/xsessions/plasma.desktop ] ||
-      [ -d /usr/share/plasma ]; }; then
-    current_login_theme=""
-    for sddm_conf in /etc/sddm.conf /etc/sddm.conf.d/*.conf; do
-        [ -r "$sddm_conf" ] || continue
-        value="$(sed -n 's/^[[:space:]]*Current=//p' "$sddm_conf" | tail -n1)"
-        [ -n "$value" ] && current_login_theme="$value"
-    done
-    case "$current_login_theme" in
-        labwc-q4os) ;;
-        *) PLASMA_LOGIN=1 ;;
-    esac
 fi
 
 detect_xkb_layout() {
@@ -861,8 +832,8 @@ if [ -n "$XKB_LAYOUT" ]; then
 fi
 
 
-if [ -r "$CONFIG/labwc/theme" ]; then
-    current_theme="$(tr -d '[:space:]' < "$CONFIG/labwc/theme")"
+if [ -r "$CONFIG/icewm/theme-name" ]; then
+    current_theme="$(tr -d '[:space:]' < "$CONFIG/icewm/theme-name")"
     case "$current_theme" in
         nordic-cobalt|muted-crimson|sage-emerald)
             [ -z "$THEME" ] && THEME="$current_theme" ;;
@@ -870,10 +841,10 @@ if [ -r "$CONFIG/labwc/theme" ]; then
 fi
 
 if [ ! -d /dev/dri ]; then
-    warn "/dev/dri non trovato: Wayland potrebbe non avviarsi. Verifica i driver GPU."
+    warn "/dev/dri non trovato: verifica il driver Xorg/GPU."
 fi
 if [ -n "${XDG_SESSION_TYPE:-}" ]; then
-    info "Sessione corrente: $XDG_SESSION_TYPE (Labwc e' una sessione Wayland separata)."
+    info "Sessione corrente: $XDG_SESSION_TYPE (IceWM è una sessione X11 separata)."
 fi
 
 if [ -n "$THEME" ]; then
@@ -888,12 +859,12 @@ if [ -n "$SWAPPINESS_VALUE" ]; then
     fi
 fi
 
-printf '\n%s%s labwc-q4os %s\n' "$C_BOLD" "$C_CYAN" "$C_RESET"
-printf '%sDesktop Wayland moderno per Q4OS / Debian%s\n' "$C_DIM" "$C_RESET"
-printf '%sreverseloop-dev · https://github.com/reverseloop-dev/labwc-q4os%s\n\n' "$C_DIM" "$C_RESET"
+printf '\n%s%s icewm-q4os 32-bit %s\n' "$C_BOLD" "$C_CYAN" "$C_RESET"
+printf '%sDesktop IceWM X11 per Q4OS / Debian i386%s\n' "$C_DIM" "$C_RESET"
+printf '%sreverseloop-dev · https://github.com/reverseloop-dev/icewm-q4os-32bit%s\n\n' "$C_DIM" "$C_RESET"
 
 if [ "$ASSUME_YES" -eq 0 ] && [ "$QUICK_UPDATE" != "1" ] && [ "$PARAM_FLAGS" -eq 0 ] &&
-    [ "$PLAN_ONLY" -eq 0 ] && [ "${LABWC_Q4OS_NO_GUI:-0}" != "1" ] && [ -r /dev/tty ]; then
+    [ "$PLAN_ONLY" -eq 0 ] && [ "${ICEWM_Q4OS_NO_GUI:-0}" != "1" ] && [ -r /dev/tty ]; then
     if wizard_out="$(run_install_wizard)"; then
         wizard_rc=0
     else
@@ -910,8 +881,15 @@ if [ "$ASSUME_YES" -eq 0 ] && [ "$QUICK_UPDATE" != "1" ] && [ "$PARAM_FLAGS" -eq
     fi
 fi
 
-# FreeTube: client YouTube con GUI, dal pacchetto .deb ufficiale.
-if [ -z "$WANT_FREETUBE" ]; then
+# FreeTube: nessun pacchetto ufficiale i386. Disabilitato su 32-bit.
+if [ "$IS_I386" -eq 1 ] && [ "$WANT_FREETUBE" = "1" ]; then
+    warn "FreeTube non offre pacchetti i386: opzione disattivata."
+    WANT_FREETUBE=0
+fi
+if [ "$IS_I386" -eq 1 ]; then
+    WANT_FREETUBE=0
+    info "FreeTube: non disponibile su i386; browser e app normali restano disponibili."
+elif [ -z "$WANT_FREETUBE" ]; then
     if [ "$SKIP_APT" -eq 1 ]; then
         WANT_FREETUBE=0
     elif [ "$QUICK_UPDATE" = "1" ]; then
@@ -936,7 +914,7 @@ if [ -z "$XKB_LAYOUT" ]; then
     if [ "$ASSUME_YES" -eq 1 ] || [ ! -r /dev/tty ]; then
         XKB_LAYOUT="$DETECTED_LAYOUT"
     else
-        note "Layout per la sessione Labwc e per il login: it, us oppure it,us."
+        note "Layout per la sessione IceWM e per il login: it, us oppure it,us."
         XKB_LAYOUT="$(ask_input "Layout tastiera (it, us, it,us)" "$DETECTED_LAYOUT" '^[a-z]{2}(-[a-zA-Z0-9]+)?(,[a-z]{2}(-[a-zA-Z0-9]+)?)*$')"
         XKB_LAYOUT="${XKB_LAYOUT,,}"
     fi
@@ -1020,7 +998,7 @@ fi
 # Touchscreen: tastiera su schermo wvkbd + gesti lisgd, testi e pulsanti grandi.
 if [ -z "$ENABLE_TOUCH" ]; then
     touch_default="no"
-    touch_devs="$("$REPO_DIR/scripts/labwc-touchscreen" 2>/dev/null | tr '\n' ' ' || true)"
+    touch_devs="$("$REPO_DIR/scripts/icewm-touchscreen" 2>/dev/null | tr '\n' ' ' || true)"
     if [ -n "$touch_devs" ]; then
         touch_default="yes"
         info "Touchscreen rilevato: ${touch_devs% }"
@@ -1040,7 +1018,7 @@ if [ "$ENABLE_TOUCH" -eq 1 ]; then
     info "Touchscreen: wvkbd (tastiera richiamabile con swipe dal basso), lisgd, scaling 1.25."
 fi
 
-# LookSwitcher: selettore di temi per la sessione Trinity (NON per labwc).
+# LookSwitcher: selettore di temi per la sessione Trinity (NON per icewm).
 trinity_present=0
 if command -v starttde >/dev/null 2>&1 || [ -d /etc/trinity ] ||
     dpkg -s tdebase-trinity >/dev/null 2>&1; then
@@ -1053,8 +1031,8 @@ if [ -z "$WANT_LOOKSWITCHER" ]; then
     elif [ "$ASSUME_YES" -eq 1 ]; then
         WANT_LOOKSWITCHER=0
     else
-        note "LookSwitcher serve solo alla sessione Trinity e non modifica labwc."
-        if ask_yes_no "Installare LookSwitcher (selettore di temi Q4OS), SOLO per la sessione Trinity? Non cambia labwc" no; then
+        note "LookSwitcher serve solo alla sessione Trinity e non modifica icewm."
+        if ask_yes_no "Installare LookSwitcher (selettore di temi Q4OS), SOLO per la sessione Trinity? Non cambia icewm" no; then
             WANT_LOOKSWITCHER=1
         else
             WANT_LOOKSWITCHER=0
@@ -1062,7 +1040,7 @@ if [ -z "$WANT_LOOKSWITCHER" ]; then
     fi
 fi
 if [ "$WANT_LOOKSWITCHER" -eq 1 ] && [ "$trinity_present" -eq 1 ]; then
-    info "LookSwitcher: verra' installato per Trinity; labwc continua a usare i suoi tre temi."
+    info "LookSwitcher: verra' installato per Trinity; icewm continua a usare i suoi tre temi."
 elif [ "$trinity_present" -eq 0 ]; then
     WANT_LOOKSWITCHER=0
 fi
@@ -1086,86 +1064,43 @@ if [ "$WANT_XPQ4" -eq 1 ] && [ "$trinity_present" -eq 0 ]; then
     WANT_XPQ4=0
 fi
 
-# Shell desktop: Waybar + Fuzzel (default) oppure Noctalia v5.
-if [ -z "$WANT_SHELL" ]; then
-    shell_default="waybar"
-    if [ -r "$CONFIG/labwc/shell" ]; then
-        current_shell="$(tr -d '[:space:]' < "$CONFIG/labwc/shell")"
-        case "$current_shell" in
-            waybar|noctalia) shell_default="$current_shell" ;;
-        esac
-    fi
-    if [ "$ASSUME_YES" -eq 1 ]; then
-        WANT_SHELL="$shell_default"
-    else
-        info "Shell desktop: scegli come avviare barra, launcher e notifiche."
-        info "  1) Waybar + Fuzzel (default): componenti separati, leggerissimi su CPU/RAM/GPU,"
-        info "     gia' configurati dal progetto; Fuzzel/Zenity usati anche dagli strumenti."
-        info "  2) Noctalia v5: shell unica (barra, launcher, notifiche, centro di controllo,"
-        info "     sfondi, lock), nativa OpenGL ES: piu' moderna e coerente ma piu' pesante"
-        info "     su RAM/GPU; repository APT di terze parti, solo Debian/Q4OS (amd64/arm64)."
-        default_choice=1
-        [ "$shell_default" = "noctalia" ] && default_choice=2
-        note "Waybar+Fuzzel è la più leggera; Noctalia integra barra, launcher e notifiche."
-        choice="$(ask_choice "Shell desktop (1=Waybar+Fuzzel, 2=Noctalia v5)" "$default_choice" 1 2)"
-        case "$choice" in
-            1) WANT_SHELL=waybar ;;
-            2) WANT_SHELL=noctalia ;;
-        esac
-    fi
-fi
+# IceWM usa la taskbar nativa: nessuna shell Wayland separata.
+WANT_SHELL=icewm
 
-# Terminale: foot leggero (default) oppure Terminator, più funzioni e più peso.
+# Terminale: xterm leggero (default) oppure Terminator, più funzioni e più peso.
 if [ -z "$WANT_TERMINAL" ]; then
-    terminal_default="foot"
-    if [ -r "$CONFIG/labwc/terminal" ]; then
-        current_terminal="$(tr -d '[:space:]' < "$CONFIG/labwc/terminal")"
+    terminal_default="xterm"
+    if [ -r "$CONFIG/icewm/terminal" ]; then
+        current_terminal="$(tr -d '[:space:]' < "$CONFIG/icewm/terminal")"
         case "$current_terminal" in
-            foot|terminator) terminal_default="$current_terminal" ;;
+            xterm|terminator) terminal_default="$current_terminal" ;;
         esac
     fi
     if [ "$ASSUME_YES" -eq 1 ]; then
-        WANT_TERMINAL=foot
+        WANT_TERMINAL=xterm
     elif [ "$QUICK_UPDATE" = "1" ]; then
         WANT_TERMINAL="$terminal_default"
     else
-        info "Terminale: foot è leggero e consigliato sui PC datati."
+        info "Terminale: xterm è leggero e consigliato sui PC datati."
         info "  Terminator è un terminale evoluto: split, schede e layout,"
-        info "  ma richiede più risorse di foot."
+        info "  ma richiede più risorse di xterm."
         default_choice=1
         [ "$terminal_default" = "terminator" ] && default_choice=2
-        choice="$(ask_choice "Terminale (1=foot leggero, 2=Terminator evoluto)" "$default_choice" 1 2)"
+        choice="$(ask_choice "Terminale (1=xterm leggero, 2=Terminator evoluto)" "$default_choice" 1 2)"
         case "$choice" in
-            1) WANT_TERMINAL=foot ;;
+            1) WANT_TERMINAL=xterm ;;
             2) WANT_TERMINAL=terminator ;;
         esac
     fi
 fi
 if [ "$SKIP_APT" -eq 1 ] && [ "$WANT_TERMINAL" = "terminator" ] &&
     ! have terminator; then
-    warn "Terminator non è installato: con --skip-apt userò foot come fallback."
-    WANT_TERMINAL=foot
+    warn "Terminator non è installato: con --skip-apt userò xterm come fallback."
+    WANT_TERMINAL=xterm
 fi
 
-if [ "$DM_NAME" = "tdm" ] || [ "$DM_NAME" = "tdm-trinity" ]; then
-    if [ -z "$WANT_SDDM" ]; then
-        if [ "$ASSUME_YES" -eq 1 ]; then
-            WANT_SDDM=1
-        else
-            note "SDDM permette di scegliere Labwc al login; TDM resta installato."
-            if ask_yes_no "TDM non supporta Wayland. Installare e attivare SDDM per scegliere Labwc al login?" yes; then
-                WANT_SDDM=1
-            else
-                WANT_SDDM=0
-            fi
-        fi
-    fi
-    if [ "$WANT_SDDM" -eq 0 ]; then
-        warn "TDM restera' attivo: Labwc potrebbe non comparire nel login. Usa 'dbus-run-session labwc' da TTY o reinstalla con --sddm."
-    fi
-else
-    WANT_SDDM=0
-fi
+# IceWM è una sessione X11: TDM/Q4OS resta il display manager.
+WANT_SDDM=0
 
 if [ -z "$THEME" ]; then
     if [ "$ASSUME_YES" -eq 1 ] || [ ! -r /dev/tty ]; then
@@ -1201,6 +1136,10 @@ if [ -z "$WANT_BROWSER" ]; then
         default_choice=1
         if [ "$chromium_installed" -eq 0 ] && [ "$firefox_installed" -eq 1 ]; then
             default_choice=2
+        fi
+        if [ "$LOW_RAM" -eq 1 ]; then
+            default_choice=4
+            note "RAM < 500 MB: un browser moderno può esaurire la memoria. Default: Nessuno."
         fi
         printf '\n%sBrowser:%s\n' "$C_BOLD" "$C_RESET"
         printf '  1) Chromium — motore di Chrome: massima compatibilità con le web app\n'
@@ -1262,7 +1201,7 @@ fi
 
 printf '\n%sRiepilogo:%s tema %s, shell %s, terminale %s, zram %s, swappiness %s, touchscreen %s, browser %s, qpdfview %s, FreeTube %s\n\n' \
     "$C_BOLD" "$C_RESET" "$(theme_label "$THEME")" \
-    "$([ "$WANT_SHELL" = "noctalia" ] && echo "Noctalia v5" || echo "Waybar + Fuzzel")" \
+    "IceWM X11" \
     "$WANT_TERMINAL" \
     "$([ "$ENABLE_ZRAM" -eq 1 ] && echo attivo || echo no)" \
     "$([ "$ENABLE_SWAPPINESS" -eq 1 ] && echo "${SWAPPINESS_VALUE:-auto}" || echo invariato)" \
@@ -1275,32 +1214,28 @@ printf '\n%sRiepilogo:%s tema %s, shell %s, terminale %s, zram %s, swappiness %s
 # Installazione pacchetti
 # -----------------------------------------------------------------------------
 CORE_PKGS=(
-    labwc
-    waybar
-    fuzzel
-    swaybg
-    mako-notifier
-    wl-clipboard
-    wtype
-    grim
-    slurp
-    swaylock
-    wlogout
+    icewm
+    xinit
+    x11-utils
+    x11-xserver-utils
+    xauth
+    dmenu
+    xdotool
+    wmctrl
+    feh
+    scrot
+    slock
     lxpolkit
     network-manager-gnome
     pavucontrol
     pulseaudio-utils
+    alsa-utils
     brightnessctl
-    foot
-    foot-terminfo
+    xterm
     pcmanfm
     btop
-    wlrctl
-    cage
     gvfs
-    xwayland
-    xauth
-    xdg-desktop-portal
+    dbus-x11
     curl
     python3-pil
     python3-gi
@@ -1310,16 +1245,7 @@ CORE_PKGS=(
     libglib2.0-bin
     dconf-gsettings-backend
     gir1.2-gtk-3.0
-    gir1.2-gtklayershell-0.1
     libgtk-3-bin
-    qml6-module-qtquick
-    qml6-module-qtquick-controls
-    qml6-module-qtquick-layouts
-    qml6-module-qtquick-window
-    qml-module-qtquick2
-    qml-module-qtquick-controls2
-    qml-module-qtquick-layouts
-    qml-module-qtquick-window2
     pkexec
     zram-tools
     rfkill
@@ -1331,36 +1257,27 @@ CORE_PKGS=(
     adwaita-icon-theme
     hicolor-icon-theme
     librsvg2-common
-    xdg-desktop-portal-wlr
     xdg-user-dirs
     xdg-utils
     zenity
     libnotify-bin
     jq
-    cliphist
 )
 OPTIONAL_PKGS=(
-    qtwayland5
-    qt6-wayland
+    dunst
     xdg-desktop-portal-gtk
     gvfs-backends
-    dbus-x11
     playerctl
     upower
-    swayidle
-    wlr-randr
-    wdisplays
-    kanshi
+    x11-apps
     mousepad
     imagemagick
     mesa-utils
 )
 TOUCH_PKGS=(
-    wvkbd
-    lisgd
+    xinput
     libinput-tools
     python3-evdev
-    wlr-randr
 )
 
 selected_packages() {
@@ -1412,7 +1329,7 @@ show_package_plan() {
     printf '%s\n' "$out" |
         grep -E '^Need to get|^After this operation|^E:' |
         sed 's/^/  /' | head -n 4 || true
-    printf '  Nota: Noctalia, browser, TLP e FreeTube hanno flussi separati.\n'
+    printf '  Nota: browser e TLP hanno flussi separati.\n'
 }
 
 install_packages() {
@@ -1536,7 +1453,7 @@ install_noctalia() {
 
 install_browser_extensions() {
     local policy_dir="/etc/chromium/policies/managed"
-    local policy_file="$policy_dir/labwc-q4os-extensions.json"
+    local policy_file="$policy_dir/icewm-q4os-extensions.json"
 
     if ! have chromium && ! have chromium-browser; then
         warn "Chromium non installato: estensioni non configurate."
@@ -1553,7 +1470,7 @@ install_browser_extensions() {
         return 0
     fi
 
-    backup_file "$policy_file" "system/labwc-q4os-extensions.json"
+    backup_file "$policy_file" "system/icewm-q4os-extensions.json"
     sudo install -d -m 0755 "$policy_dir"
     # Policy Chromium: force_installed scarica le estensioni dal Chrome Web Store
     # al primo avvio. ddkjiahejlhfcafbddmgiahcphecmpfh = uBlock Origin Lite,
@@ -1565,7 +1482,7 @@ install_browser_extensions() {
 {
   "BookmarkBarEnabled": true,
   "ManagedBookmarks": [
-    { "toplevel_name": "labwc-q4os" },
+    { "toplevel_name": "icewm-q4os" },
     { "name": "YouTube 360p", "url": "https://youtube.it/" }
   ],
   "ExtensionSettings": {
@@ -1589,24 +1506,24 @@ EOF
 }
 
 install_chromium_runtime() {
-    local flags_file="/etc/chromium.d/zz-labwc-q4os"
-    local ext_dir="/usr/share/labwc-q4os/chromium/youtube-360"
+    local flags_file="/etc/chromium.d/zz-icewm-q4os"
+    local ext_dir="/usr/share/icewm-q4os/chromium/youtube-360"
 
     sudo install -d -m 0755 "$ext_dir"
     sudo install -m 0644 "$REPO_DIR/configs/chromium/youtube-360/manifest.json" "$ext_dir/manifest.json"
     sudo install -m 0644 "$REPO_DIR/configs/chromium/youtube-360/content.js" "$ext_dir/content.js"
     sudo install -m 0644 "$REPO_DIR/configs/chromium/youtube-360/page.js" "$ext_dir/page.js"
 
-    backup_file "$flags_file" "system/zz-labwc-q4os-chromium"
+    backup_file "$flags_file" "system/zz-icewm-q4os-chromium"
     sudo install -d -m 0755 /etc/chromium.d
-    # Wayland + decorazioni server quando disponibili. L'estensione locale
-    # imposta YouTube a 360p: meno CPU, meno RAM e decodifica più facile.
+    # X11: nessun flag Wayland. L'estensione locale imposta YouTube a 360p:
+    # meno CPU, meno RAM e decodifica più facile.
     sudo tee "$flags_file" >/dev/null <<EOF
-# labwc-q4os: Wayland e YouTube 360p
-export CHROMIUM_FLAGS="\$CHROMIUM_FLAGS --ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --load-extension=$ext_dir"
+# icewm-q4os: X11 e YouTube 360p
+export CHROMIUM_FLAGS="\$CHROMIUM_FLAGS --load-extension=$ext_dir"
 EOF
     sudo chmod 0644 "$flags_file"
-    ok "Chromium: Wayland, decorazioni e YouTube 360p configurati."
+    ok "Chromium: X11 e YouTube 360p configurati."
 }
 
 install_cage_helper() {
@@ -1635,7 +1552,7 @@ install_cage_helper() {
 
 install_audio_keys() {
     local keyd_conf="/etc/keyd/default.conf"
-    local helper="/usr/local/bin/labwc-audio-key"
+    local helper="/usr/local/bin/icewm-audio-key"
 
     if [ "$SKIP_APT" -eq 1 ]; then
         warn "Tasti volume non configurati con --skip-apt."
@@ -1648,24 +1565,24 @@ install_audio_keys() {
     fi
 
     sudo install -d -m 0755 /etc/keyd
-    if [ -r "$keyd_conf" ] && ! grep -q 'labwc-q4os' "$keyd_conf"; then
+    if [ -r "$keyd_conf" ] && ! grep -q 'icewm-q4os' "$keyd_conf"; then
         backup_file "$keyd_conf" "system/keyd-default.conf"
         warn "keyd: config personale salvata; non la sovrascrivo."
     elif [ ! -r "$keyd_conf" ]; then
         sudo tee "$keyd_conf" >/dev/null <<'EOF'
-# labwc-q4os: tasti volume, anche dentro Cage
+# icewm-q4os: tasti volume, anche dentro Cage
 [ids]
 *
 
 [main]
-volumeup = command(/usr/local/bin/labwc-audio-key up)
-volumedown = command(/usr/local/bin/labwc-audio-key down)
-mute = command(/usr/local/bin/labwc-audio-key mute)
+volumeup = command(/usr/local/bin/icewm-audio-key up)
+volumedown = command(/usr/local/bin/icewm-audio-key down)
+mute = command(/usr/local/bin/icewm-audio-key mute)
 EOF
         sudo chmod 0644 "$keyd_conf"
     fi
 
-    sudo install -m 0755 "$REPO_DIR/scripts/labwc-audio-key" "$helper"
+    sudo install -m 0755 "$REPO_DIR/scripts/icewm-audio-key" "$helper"
     sudo systemctl enable keyd >/dev/null 2>&1 || true
     sudo systemctl restart keyd >/dev/null 2>&1 || warn "keyd non riavviato."
     ok "Tasti volume mappati con keyd (anche in Cage)."
@@ -1878,7 +1795,7 @@ docs.append({"_id": "checkForUpdates", "value": False})
 # Una sola voce per _id (NeDB compatta cosi' al prossimo avvio).
 docs = list({doc["_id"]: doc for doc in docs}.values())
 
-tmp = path + ".labwc-q4os.tmp"
+tmp = path + ".icewm-q4os.tmp"
 with open(tmp, "w", encoding="utf-8") as handle:
     for doc in docs:
         handle.write(json.dumps(doc, separators=(",", ":"), ensure_ascii=False))
@@ -1909,7 +1826,7 @@ install_firefox_extensions() {
         warn "Firefox ESR non installato: estensioni non configurate."
         return 0
     fi
-    local ff_xpi="$ext_dir/youtube-360@labwc-q4os.xpi"
+    local ff_xpi="$ext_dir/youtube-360@icewm-q4os.xpi"
     if [ -r "$policy_file" ] && [ -r "$xpi" ] && [ -r "$ff_xpi" ] &&
         grep -q 'uBlock0@raymondhill.net' "$policy_file" &&
         grep -q 'jid1-MnnxcxisBPnSXQ@jetpack' "$policy_file" &&
@@ -1953,7 +1870,7 @@ if not any(item.get("URL") == bookmark_url for item in bookmarks if isinstance(i
         "Title": "YouTube 360p",
         "URL": bookmark_url,
         "Placement": "toolbar",
-        "Folder": "labwc-q4os",
+        "Folder": "icewm-q4os",
     })
 extensions = policies.setdefault("ExtensionSettings", {})
 for ext_id, url in {
@@ -2101,9 +2018,9 @@ else
     log "Aggiornamento elenco pacchetti..."
     sudo env DEBIAN_FRONTEND=noninteractive apt-get update -qq || warn "apt-get update ha segnalato errori: proseguo."
 
-    if ! apt-cache show labwc >/dev/null 2>&1; then
-        die "labwc non e' disponibile nei repository di questa release.
-Q4OS 6.x (Debian 13) include labwc; Q4OS 5.x / Debian 12 no.
+    if ! apt-cache show icewm >/dev/null 2>&1; then
+        die "icewm non e' disponibile nei repository di questa release.
+Q4OS 6.x (Debian 13) include icewm; Q4OS 5.x / Debian 12 no.
 Aggiorna a Q4OS 6 oppure usa una release Debian 13 o successiva."
     fi
 
@@ -2134,7 +2051,6 @@ Aggiorna a Q4OS 6 oppure usa una release Debian 13 o successiva."
     fi
     remove_flatpak || true
     install_audio_keys || true
-    install_cage_helper || true
 
     if [ "$ENABLE_ZRAM" -eq 1 ]; then
         if apt-cache show zram-tools >/dev/null 2>&1; then
@@ -2142,16 +2058,6 @@ Aggiorna a Q4OS 6 oppure usa una release Debian 13 o successiva."
                 warn "zram-tools non installato."
         else
             warn "zram-tools non disponibile: zram non verra' configurato."
-        fi
-    fi
-
-    if [ "$WANT_SDDM" -eq 1 ]; then
-        if apt-cache show sddm >/dev/null 2>&1; then
-            log "Installazione di SDDM per il supporto Wayland nel login..."
-            install_packages sddm
-        else
-            warn "sddm non disponibile nei repository: TDM resta attivo."
-            WANT_SDDM=0
         fi
     fi
 
@@ -2314,11 +2220,11 @@ else
 fi
 
 
-required_cmds=(labwc foot python3)
-if [ "$WANT_SHELL" = "waybar" ]; then
-    required_cmds+=(waybar fuzzel)
+required_cmds=(icewm python3 dmenu feh scrot)
+if [ "$WANT_TERMINAL" = "terminator" ]; then
+    required_cmds+=(terminator)
 else
-    required_cmds+=(noctalia)
+    required_cmds+=(xterm)
 fi
 for required_cmd in "${required_cmds[@]}"; do
     if ! command -v "$required_cmd" >/dev/null 2>&1; then
@@ -2327,28 +2233,29 @@ for required_cmd in "${required_cmds[@]}"; do
 done
 python3 -c 'import PIL' >/dev/null 2>&1 || die "python3-pil mancante: impossibile generare gli sfondi."
 
-ok "Stack Wayland installato."
+ok "Stack X11 IceWM installato."
 
 # -----------------------------------------------------------------------------
 # Backup configurazioni esistenti (un solo backup, vedi backup_ensure)
 # -----------------------------------------------------------------------------
 backup_ensure
-backup_tree "$CONFIG/labwc" "config/labwc"
+backup_tree "$CONFIG/icewm" "config/icewm"
+backup_tree "$HOME/.icewm" "config/icewm-home"
 backup_tree "$CONFIG/waybar" "config/waybar"
 backup_tree "$CONFIG/fuzzel" "config/fuzzel"
 backup_tree "$CONFIG/mako" "config/mako"
 backup_tree "$CONFIG/wlogout" "config/wlogout"
 backup_tree "$CONFIG/gtk-3.0" "config/gtk-3.0"
 backup_tree "$CONFIG/gtk-4.0" "config/gtk-4.0"
-for entry in labwc-theme-switcher labwc-menu-editor labwc-help; do
+for entry in icewm-theme-switcher icewm-menu-editor icewm-help; do
     backup_tree "$APPDATA/$entry.desktop" "config/applications/$entry.desktop"
 done
-backup_tree "$APPDATA/labwc-zram.desktop" "config/applications/labwc-zram.desktop"
-backup_tree "$APPDATA/labwc-doctor.desktop" "config/applications/labwc-doctor.desktop"
-backup_tree "$APPDATA/labwc-app-manager.desktop" "config/applications/labwc-app-manager.desktop"
-backup_tree "$APPDATA/labwc-update-gui.desktop" "config/applications/labwc-update-gui.desktop"
-backup_tree "$APPDATA/labwc-preferences.desktop" "config/applications/labwc-preferences.desktop"
-backup_tree "$APPDATA/labwc-sysinfo.desktop" "config/applications/labwc-sysinfo.desktop"
+backup_tree "$APPDATA/icewm-zram.desktop" "config/applications/icewm-zram.desktop"
+backup_tree "$APPDATA/icewm-doctor.desktop" "config/applications/icewm-doctor.desktop"
+backup_tree "$APPDATA/icewm-app-manager.desktop" "config/applications/icewm-app-manager.desktop"
+backup_tree "$APPDATA/icewm-update-gui.desktop" "config/applications/icewm-update-gui.desktop"
+backup_tree "$APPDATA/icewm-preferences.desktop" "config/applications/icewm-preferences.desktop"
+backup_tree "$APPDATA/icewm-sysinfo.desktop" "config/applications/icewm-sysinfo.desktop"
 
 # XPq4: scarica l'installer ufficiale e lo avvia (GUI). Non blocca lo script.
 install_xpq4() {
@@ -2375,7 +2282,7 @@ install_xpq4() {
     fi
     chmod 0755 "$dest" 2>/dev/null || true
     ok "XPq4 salvato in: $dest"
-    info "XPq4 non si installa da labwc: entra nella sessione Trinity,"
+    info "XPq4 non si installa da icewm: entra nella sessione Trinity,"
     info "apri la cartella 'INSTALLER XPQ4' sul Desktop e avvia il file."
     return 0
 }
@@ -2423,8 +2330,8 @@ install_battery_addons() {
     # Addon batteria per Firefox e Chromium in Cage: HUD nella pagina con
     # percentuale, stato e durata stimata, dato letto dal native host.
     local src="$REPO_DIR/addons/battery-hud"
-    local share=/usr/share/labwc-q4os/battery-hud
-    local host=/usr/local/libexec/labwc-q4os/battery-host
+    local share=/usr/share/icewm-q4os/battery-hud
+    local host=/usr/local/libexec/icewm-q4os/battery-host
     local ff_nm=/usr/lib/mozilla/native-messaging-hosts
     local chrome_id xpi tmpdir dir
     [ -f "$src/content.js" ] || return 0
@@ -2436,15 +2343,15 @@ install_battery_addons() {
     done
     sudo install -m 0644 "$src/manifest.firefox.json" "$share/firefox/manifest.json"
     sudo install -m 0644 "$src/manifest.chromium.json" "$share/chromium/manifest.json"
-    sudo install -d -m 0755 /usr/local/libexec/labwc-q4os
+    sudo install -d -m 0755 /usr/local/libexec/icewm-q4os
     sudo install -m 0755 "$REPO_DIR/scripts/battery-native-host" "$host"
     # Native messaging: Firefox.
     sudo install -d -m 0755 "$ff_nm"
     printf '%s\n' \
-        '{"name":"labwc_q4os_battery","description":"Batteria labwc-q4os",'\
+        '{"name":"icewm_q4os_battery","description":"Batteria icewm-q4os",'\
         '"path":"'"$host"'","type":"stdio",'\
-        '"allowed_extensions":["labwc-q4os-battery@reverseloop.dev"]}' |
-        sudo tee "$ff_nm/labwc_q4os_battery.json" >/dev/null
+        '"allowed_extensions":["icewm-q4os-battery@reverseloop.dev"]}' |
+        sudo tee "$ff_nm/icewm_q4os_battery.json" >/dev/null
     # Native messaging: Chromium/Chrome. L'ID di un'estensione caricata da
     # cartella deriva dal percorso assoluto.
     chrome_id="$(python3 -c 'import hashlib,sys; h=hashlib.sha256(sys.argv[1].encode()).hexdigest()[:32]; print("".join(chr(97+int(c,16)) for c in h))' "$share/chromium" 2>/dev/null || true)"
@@ -2452,15 +2359,15 @@ install_battery_addons() {
         for dir in /etc/chromium/native-messaging-hosts /etc/opt/chrome/native-messaging-hosts; do
             sudo install -d -m 0755 "$dir"
             printf '%s\n' \
-                '{"name":"labwc_q4os_battery","description":"Batteria labwc-q4os",'\
+                '{"name":"icewm_q4os_battery","description":"Batteria icewm-q4os",'\
                 '"path":"'"$host"'","type":"stdio",'\
                 '"allowed_origins":["chrome-extension://'"$chrome_id"'/"]}' |
-                sudo tee "$dir/labwc_q4os_battery.json" >/dev/null
+                sudo tee "$dir/icewm_q4os_battery.json" >/dev/null
         done
     fi
     # XPI di distribuzione per Firefox (ESR e release): niente firma AMO.
     tmpdir="$(mktemp -d)"
-    xpi="$tmpdir/labwc-q4os-battery@reverseloop.dev.xpi"
+    xpi="$tmpdir/icewm-q4os-battery@reverseloop.dev.xpi"
     ( cd "$share/firefox" && python3 - "$xpi" <<'PY'
 import os, sys, zipfile
 out = sys.argv[1]
@@ -2486,44 +2393,44 @@ PY
             printf '%s\n' \
                 'pref("xpinstall.signatures.required", false);' \
                 'pref("extensions.autoDisableScopes", 0);' |
-                sudo tee "$dir/labwc-q4os-battery.js" >/dev/null
+                sudo tee "$dir/icewm-q4os-battery.js" >/dev/null
         fi
     done
     ok "Addon Chromium pronto in $share/chromium (ID $chrome_id)."
 }
 
 configure_bluetooth_policy() {
-    # La scelta vive in /var/lib/labwc-q4os/bluetooth e viene riapplicata da
+    # La scelta vive in /var/lib/icewm-q4os/bluetooth e viene riapplicata da
     # regola udev + servizio di boot (dopo systemd-rfkill e bluetooth.service).
     # Helper, regola e unit si installano SEMPRE, anche senza adattatore ora:
     # un dongle USB puo' comparire dopo, o su un'altra macchina.
-    local helper=/usr/local/libexec/labwc-q4os/bluetooth-state
-    local state_file=/var/lib/labwc-q4os/bluetooth
-    local rule=/etc/udev/rules.d/70-labwc-q4os-bluetooth.rules
-    local unit=/etc/systemd/system/labwc-q4os-bluetooth.service
+    local helper=/usr/local/libexec/icewm-q4os/bluetooth-state
+    local state_file=/var/lib/icewm-q4os/bluetooth
+    local rule=/etc/udev/rules.d/70-icewm-q4os-bluetooth.rules
+    local unit=/etc/systemd/system/icewm-q4os-bluetooth.service
     local migrated="" saved=""
-    sudo install -d -m 0755 /usr/local/libexec/labwc-q4os
+    sudo install -d -m 0755 /usr/local/libexec/icewm-q4os
     sudo install -m 0755 "$REPO_DIR/scripts/bluetooth-state" "$helper"
     sudo install -d -m 0755 /etc/udev/rules.d
     printf '%s\n' \
-        'ACTION=="add", SUBSYSTEM=="rfkill", ATTR{type}=="2", RUN+="/usr/local/libexec/labwc-q4os/bluetooth-state apply"' |
+        'ACTION=="add", SUBSYSTEM=="rfkill", ATTR{type}=="2", RUN+="/usr/local/libexec/icewm-q4os/bluetooth-state apply"' |
         sudo tee "$rule" >/dev/null
     sudo udevadm control --reload-rules >/dev/null 2>&1 || true
     printf '%s\n' \
         '[Unit]' \
-        'Description=Applica la scelta Bluetooth salvata da labwc-q4os' \
+        'Description=Applica la scelta Bluetooth salvata da icewm-q4os' \
         'After=systemd-rfkill.service bluetooth.service' \
         'Wants=bluetooth.service' \
         '' \
         '[Service]' \
         'Type=oneshot' \
-        'ExecStart=/usr/local/libexec/labwc-q4os/bluetooth-state wait' \
+        'ExecStart=/usr/local/libexec/icewm-q4os/bluetooth-state wait' \
         '' \
         '[Install]' \
         'WantedBy=multi-user.target' |
         sudo tee "$unit" >/dev/null
     sudo systemctl daemon-reload >/dev/null 2>&1 || true
-    sudo systemctl enable labwc-q4os-bluetooth.service >/dev/null 2>&1 ||
+    sudo systemctl enable icewm-q4os-bluetooth.service >/dev/null 2>&1 ||
         warn "Bluetooth: servizio di boot non abilitato."
     if [ ! -d /sys/class/bluetooth ] ||
         [ -z "$(ls -A /sys/class/bluetooth 2>/dev/null || true)" ]; then
@@ -2573,8 +2480,8 @@ configure_bluetooth_policy() {
 }
 
 configure_keyboard() {
-    local env_file="$CONFIG/labwc/environment" tmp
-    mkdir -p "$CONFIG/labwc"
+    local env_file="$CONFIG/icewm/environment" tmp
+    mkdir -p "$CONFIG/icewm"
     tmp="$(mktemp)"
     if [ -r "$env_file" ]; then
         grep -v -E '^XKB_DEFAULT_(LAYOUT|OPTIONS)=' "$env_file" > "$tmp" || true
@@ -2631,8 +2538,8 @@ EOF
 }
 
 configure_touchscreen() {
-    local env_file="$CONFIG/labwc/environment"
-    local marker="$CONFIG/labwc/touchscreen.enabled"
+    local env_file="$CONFIG/icewm/environment"
+    local marker="$CONFIG/icewm/touchscreen.enabled"
     local user_name="${USER:-$(id -un)}"
 
     if [ "$ENABLE_TOUCH" -ne 1 ]; then
@@ -2662,13 +2569,13 @@ configure_touchscreen() {
         warn "Impossibile aggiungere $user_name al gruppo input: i gesti touch non partiranno."
     fi
 
-    # labwc-touch-tap inietta click e Esc via /dev/uinput. Di default e'
+    # icewm-touch-tap inietta click e Esc via /dev/uinput. Di default e'
     # root:root 0600: diamo accesso al gruppo input (gia' usato per evdev).
     sudo install -d -m 0755 /etc/udev/rules.d
     printf '%s\n' \
-        '# labwc-q4os: touch tap -> click destro / Esc' \
+        '# icewm-q4os: touch tap -> click destro / Esc' \
         'KERNEL=="uinput", GROUP="input", MODE="0660"' |
-        sudo tee /etc/udev/rules.d/60-labwc-q4os-uinput.rules >/dev/null
+        sudo tee /etc/udev/rules.d/60-icewm-q4os-uinput.rules >/dev/null
     sudo udevadm control --reload-rules 2>/dev/null || true
     sudo udevadm trigger --name-match=uinput 2>/dev/null || true
     if [ -e /dev/uinput ]; then
@@ -2684,15 +2591,13 @@ configure_touchscreen() {
 log "Installazione temi, template e script in $SHARE..."
 mkdir -p "$SHARE/themes" "$SHARE/templates" "$SHARE/wallpapers" "$SHARE/scripts" "$SHARE/icons" "$SHARE/logo" "$BIN"
 cp -a "$REPO_DIR/configs/themes/." "$SHARE/themes/"
-install -m 0644 "$REPO_DIR/configs/waybar/style.css.in" "$SHARE/templates/waybar-style.css"
-install -m 0644 "$REPO_DIR/configs/fuzzel/fuzzel.ini.in" "$SHARE/templates/fuzzel.ini"
-install -m 0644 "$REPO_DIR/configs/mako/config.in" "$SHARE/templates/mako-config"
-install -m 0644 "$REPO_DIR/configs/wlogout/style.css.in" "$SHARE/templates/wlogout-style.css"
-install -m 0644 "$REPO_DIR/configs/labwc/rc.xml" "$SHARE/templates/rc.xml"
-install -m 0644 "$REPO_DIR/configs/labwc/environment" "$SHARE/templates/environment"
-install -m 0755 "$REPO_DIR/configs/labwc/autostart" "$SHARE/templates/autostart"
-install -m 0644 "$REPO_DIR/configs/waybar/config.jsonc" "$SHARE/templates/waybar-config.jsonc"
-install -m 0644 "$REPO_DIR/configs/wlogout/layout" "$SHARE/templates/wlogout-layout"
+mkdir -p "$SHARE/themes/Nitrogen"
+cp -a "$REPO_DIR/configs/icewm/themes/Nitrogen/." "$SHARE/themes/Nitrogen/"
+install -d "$SHARE/templates/icewm"
+for _f in preferences menu keys startup winoptions theme; do
+    install -m 0644 "$REPO_DIR/configs/icewm/$_f" "$SHARE/templates/icewm/$_f"
+done
+chmod 0755 "$SHARE/templates/icewm/startup"
 install -m 0644 "$REPO_DIR/configs/gtk/settings.ini" "$SHARE/templates/gtk-settings.ini"
 install -m 0755 "$REPO_DIR/scripts/generate-wallpapers.py" "$SHARE/scripts/generate-wallpapers.py"
 install -m 0644 "$REPO_DIR/configs/logo/rl-dev.png" "$SHARE/logo/rl-dev.png"
@@ -2703,8 +2608,8 @@ install -m 0644 "$REPO_DIR/scripts/i18n.py" "$SHARE/scripts/i18n.py"
 install -m 0644 "$REPO_DIR/scripts/i18n.py" "$BIN/i18n.py"
 install -d "$SHARE/i18n"
 install -m 0644 "$REPO_DIR/scripts/i18n-en.json" "$SHARE/i18n/en.json"
-install -m 0755 "$REPO_DIR/scripts/labwc-theme-apply" "$SHARE/scripts/labwc-theme-apply"
-install -m 0755 "$REPO_DIR/scripts/labwc-sysinfo" "$SHARE/scripts/labwc-sysinfo"
+install -m 0755 "$REPO_DIR/scripts/icewm-theme-apply" "$SHARE/scripts/icewm-theme-apply"
+install -m 0755 "$REPO_DIR/scripts/icewm-sysinfo" "$SHARE/scripts/icewm-sysinfo"
 install -m 0644 "$REPO_DIR/scripts/help.txt" "$SHARE/help.txt"
 
 log "Generazione icone SVG coordinate ai tre temi..."
@@ -2716,84 +2621,49 @@ install -m 0644 "$REPO_DIR/CHANGELOG.md" "$SHARE/CHANGELOG.md"
 printf 'version=%s\ninstalled=%s\nrepo=%s\n' \
     "$(head -n1 "$REPO_DIR/VERSION" | tr -d '[:space:]')" \
     "$(date -Iseconds)" \
-    "https://github.com/reverseloop-dev/labwc-q4os" > "$SHARE/version-info"
+    "https://github.com/reverseloop-dev/icewm-q4os-32bit" > "$SHARE/version-info"
 
 for helper in \
-    labwc-theme-apply \
-    labwc-theme-switcher \
-    labwc-menu-editor \
-    labwc-reload \
-    labwc-generate-wallpapers \
-    labwc-help \
-    labwc-screenshot \
-    labwc-zram \
-    labwc-bluetooth \
-    labwc-doctor \
-    labwc-app-manager \
-    labwc-update-check \
-    labwc-update-copy \
-    labwc-update-popup \
-    labwc-update-run \
-    labwc-update-gui \
-    labwc-preferences \
-    labwc-desktop \
-    labwc-desktop-state \
-    labwc-desktop-status \
-    labwc-desktop-menu \
-    labwc-power-menu \
-    labwc-sysinfo \
-    labwc-terminal \
-    labwc-battery-indicator \
-    labwc-menu-watch \
-    labwc-touchscreen \
-    labwc-touch-tap \
-    labwc-login-theme \
-    labwc-fuzzel-apps \
-    labwc-minimized \
-    labwc-install-wizard \
-    labwc-cage \
-    labwc-cage-app \
-    labwc-cage-hud \
-    labwc-freetube \
-    labwc-freetube-cage \
-    freetube-close-overlay \
-    labwc-cage-help \
-    labwc-return \
-    labwc-session-start
+    icewm-theme-apply \
+    icewm-theme-switcher \
+    icewm-menu-editor \
+    icewm-reload \
+    icewm-generate-wallpapers \
+    icewm-help \
+    icewm-screenshot \
+    icewm-zram \
+    icewm-bluetooth \
+    icewm-doctor \
+    icewm-app-manager \
+    icewm-update-check \
+    icewm-update-copy \
+    icewm-update-popup \
+    icewm-update-run \
+    icewm-update-gui \
+    icewm-preferences \
+    icewm-desktop \
+    icewm-desktop-state \
+    icewm-desktop-status \
+    icewm-desktop-menu \
+    icewm-power-menu \
+    icewm-sysinfo \
+    icewm-terminal \
+    icewm-menu-watch \
+    icewm-touchscreen \
+    icewm-touch-tap \
+    icewm-install-wizard \
+    icewm-session-start
 do
     install -m 0755 "$REPO_DIR/scripts/$helper" "$BIN/$helper"
 done
 
-# Scala dello schermo: port Rust del tool Q4OS, ricompilato sul target.
-# Nessuna dipendenza esterna oltre a rustc e a GTK3, gia' presenti.
-SCALER_SRC="$REPO_DIR/tools/labwc-screen-scaler.rs"
-if [ -f "$SCALER_SRC" ]; then
-    command -v rustc >/dev/null 2>&1 || install_packages rustc
-    if command -v rustc >/dev/null 2>&1; then
-        log "Compilazione labwc-screen-scaler (Rust)..."
-        if rustc --edition 2021 -O "$SCALER_SRC" -o "$BIN/labwc-screen-scaler.tmp" \
-            -C link-arg=-l:libgtk-3.so.0 \
-            -C link-arg=-l:libcairo.so.2 \
-            -C link-arg=-l:libgobject-2.0.so.0 \
-            -C link-arg=-l:libglib-2.0.so.0; then
-            install -m 0755 "$BIN/labwc-screen-scaler.tmp" "$BIN/labwc-screen-scaler"
-        else
-            warn "Compilazione di labwc-screen-scaler fallita."
-        fi
-        rm -f "$BIN/labwc-screen-scaler.tmp"
-    else
-        warn "rustc non disponibile: labwc-screen-scaler non installato."
-    fi
-fi
-
-# 1.22.18: rimosso il vecchio tool di scala schermo (non compatibile con
-# labwc/Wayland). Pulisce installazioni precedenti; screen-scale.conf viene
-# ora usato dal nuovo labwc-screen-scaler.
-rm -f "$BIN/labwc-screen-scaling" \
-      "$APPDATA/labwc-screen-scaling.desktop" 2>/dev/null || true
+# X11: niente scaling DPI universale. La risoluzione si gestisce con xrandr.
+rm -f "$BIN/icewm-screen-scaler" "$BIN/icewm-screen-scaling" \
+      "$APPDATA/icewm-screen-scaler.desktop" \
+      "$APPDATA/icewm-screen-scaling.desktop" 2>/dev/null || true
 
 # Migrazione: rimuove il vecchio YouTube leggero e gtk-pipe-viewer.
-rm -f "$BIN/labwc-youtube" "$APPDATA/labwc-youtube.desktop"
+rm -f "$BIN/icewm-youtube" "$APPDATA/icewm-youtube.desktop"
 sudo rm -f /usr/local/bin/gtk-pipe-viewer /usr/local/bin/pipe-viewer \
     /usr/share/applications/gtk-pipe-viewer.desktop \
     /usr/share/pixmaps/gtk-pipe-viewer.png 2>/dev/null || true
@@ -2805,13 +2675,11 @@ rm -rf "$HOME/.config/pipe-viewer"
 # Configurazioni utente
 # -----------------------------------------------------------------------------
 log "Installazione configurazioni utente..."
-mkdir -p "$CONFIG/labwc" "$CONFIG/waybar" "$CONFIG/fuzzel" "$CONFIG/mako" "$CONFIG/wlogout" \
-         "$CONFIG/gtk-3.0" "$CONFIG/gtk-4.0" "$APPDATA"
+ICEWM_HOME="$HOME/.icewm"
+mkdir -p "$CONFIG/icewm" "$ICEWM_HOME" "$CONFIG/gtk-3.0" "$CONFIG/gtk-4.0" "$APPDATA"
 
-# Migrazione: le vecchie versioni mettevano le voci .desktop in
-# ~/.config/applications, dove Fuzzel e il menu non le leggono.
 if [ -d "$CONFIG/applications" ]; then
-    for old_entry in "$CONFIG"/applications/labwc-*.desktop; do
+    for old_entry in "$CONFIG"/applications/icewm-*.desktop; do
         [ -f "$old_entry" ] || continue
         install -m 0644 "$old_entry" "$APPDATA/$(basename "$old_entry")"
         rm -f "$old_entry"
@@ -2819,7 +2687,21 @@ if [ -d "$CONFIG/applications" ]; then
     rmdir "$CONFIG/applications" 2>/dev/null || true
 fi
 
-install -m 0644 "$REPO_DIR/configs/labwc/environment" "$CONFIG/labwc/environment"
+# IceWM legge ~/.icewm. Il tema Nitrogen resta intatto (GPL-2, COPYING).
+mkdir -p "$ICEWM_HOME/themes"
+rm -rf "$ICEWM_HOME/themes/Nitrogen"
+cp -a "$REPO_DIR/configs/icewm/themes/Nitrogen" "$ICEWM_HOME/themes/Nitrogen"
+chmod -R u+rwX "$ICEWM_HOME/themes/Nitrogen" 2>/dev/null || true
+install -m 0644 "$REPO_DIR/configs/icewm/preferences" "$ICEWM_HOME/preferences"
+install -m 0644 "$REPO_DIR/configs/icewm/menu" "$ICEWM_HOME/menu"
+install -m 0644 "$REPO_DIR/configs/icewm/keys" "$ICEWM_HOME/keys"
+install -m 0644 "$REPO_DIR/configs/icewm/winoptions" "$ICEWM_HOME/winoptions"
+install -m 0644 "$REPO_DIR/configs/icewm/theme" "$ICEWM_HOME/theme"
+install -m 0755 "$REPO_DIR/configs/icewm/startup" "$ICEWM_HOME/startup"
+printf '%s\n' "$THEME" > "$CONFIG/icewm/theme-name"
+printf '%s\n' "$WANT_TERMINAL" > "$CONFIG/icewm/terminal"
+chmod 0644 "$CONFIG/icewm/theme-name" "$CONFIG/icewm/terminal" 2>/dev/null || true
+
 configure_keyboard
 configure_touchscreen
 configure_grub_timeout
@@ -2827,244 +2709,122 @@ if [ "${WANT_XPQ4:-0}" -eq 1 ]; then
     install_xpq4 || true
 fi
 configure_bluetooth_policy
-install_battery_addons
 
-# Marker della shell scelta: letto da labwc-session-start, labwc-theme-apply
-# e labwc-doctor. Senza marker il comportamento resta quello classico (waybar).
-# Posizione barra: default alto, condivisa da Waybar e Noctalia.
-BAR_POSITION_FILE="$CONFIG/labwc/bar-position"
-if [ ! -f "$BAR_POSITION_FILE" ]; then
-    printf 'top\n' > "$BAR_POSITION_FILE"
-fi
-BAR_POSITION="$(tr -d '[:space:]' < "$BAR_POSITION_FILE" 2>/dev/null || true)"
-case "$BAR_POSITION" in top|bottom) ;; *) BAR_POSITION="top" ;; esac
-printf '%s\n' "$WANT_SHELL" > "$CONFIG/labwc/shell"
-chmod 0644 "$CONFIG/labwc/shell"
-if [ "$WANT_SHELL" = "noctalia" ] && [ ! -f "$CONFIG/noctalia/config.toml" ]; then
-    # Palette derivata dallo sfondo, modalita' scura e cartella sfondi del
-    # progetto (il picker di Noctalia altrimenti mostra solo ~/Pictures).
-    mkdir -p "$CONFIG/noctalia"
-    cat > "$CONFIG/noctalia/config.toml" <<EOF
-# Generato da labwc-q4os — https://github.com/reverseloop-dev/labwc-q4os
-[theme]
-mode = "dark"
-source = "wallpaper"
-
-[wallpaper]
-directory = "$SHARE/wallpapers"
-fill_mode = "crop"
-EOF
-    chmod 0644 "$CONFIG/noctalia/config.toml"
-fi
-if [ "$WANT_SHELL" = "noctalia" ]; then
-    # Overlay del progetto: sfondi, niente download community all'avvio
-    # (su VM/rete lenta bloccavano il login per decine di secondi).
-    mkdir -p "$CONFIG/noctalia"
-    cat > "$CONFIG/noctalia/99-labwc-q4os.toml" <<EOF
-# Generato da labwc-q4os — non modificare a mano
-[wallpaper]
-directory = "$SHARE/wallpapers"
-
-[bar]
-order = ["default"]
-
-[bar.default]
-position = "$BAR_POSITION"
-
-[theme.templates]
-enable_community_templates = false
-
-[shell.launcher]
-fetch_exchange_rates = false
-
-[weather]
-enabled = false
-
-[shell]
-offline_mode = true
-EOF
-    chmod 0644 "$CONFIG/noctalia/99-labwc-q4os.toml"
-fi
-
-install -m 0755 "$REPO_DIR/configs/labwc/autostart" "$CONFIG/labwc/autostart"
-sed "s|@@HOME@@|$HOME|g" "$REPO_DIR/configs/labwc/rc.xml" > "$CONFIG/labwc/rc.xml.tmp"
-install -m 0644 "$CONFIG/labwc/rc.xml.tmp" "$CONFIG/labwc/rc.xml"
-rm -f "$CONFIG/labwc/rc.xml.tmp"
-if [ "$ENABLE_TOUCH" -eq 1 ]; then
-    # Font piu' grandi per il tocco (rc.xml e' appena stato riscritto dal template).
-    sed -i 's|<size>10</size>|<size>13</size>|g' "$CONFIG/labwc/rc.xml"
-fi
-if [ "$WANT_SHELL" = "noctalia" ]; then
-    # Launcher Noctalia su tutti i tasti che prima aprivano Fuzzel.
-    for launcher_key in W-d A-F2 W-space; do
-        sed -i "/<keybind key=\"$launcher_key\">/,/<\\/keybind>/ s|command=\"fuzzel\"|command=\"noctalia msg panel-toggle launcher\"|" \
-            "$CONFIG/labwc/rc.xml"
-    done
-fi
-install -m 0644 "$REPO_DIR/configs/waybar/config.jsonc" "$CONFIG/waybar/config.jsonc"
-# Posizione barra scelta dall'utente (default: alto). Il template viene
-# riscritto a ogni aggiornamento, quindi la preferenza va riapplicata qui.
-BAR_POSITION_FILE="$CONFIG/labwc/bar-position"
-if [ ! -f "$BAR_POSITION_FILE" ]; then
-    printf 'top\n' > "$BAR_POSITION_FILE"
-fi
-BAR_POSITION="$(tr -d '[:space:]' < "$BAR_POSITION_FILE" 2>/dev/null || true)"
-case "$BAR_POSITION" in top|bottom) ;; *) BAR_POSITION="top" ;; esac
-if [ "$BAR_POSITION" = "bottom" ]; then
-    sed -i 's/"position": *"top"/"position": "bottom"/' "$CONFIG/waybar/config.jsonc"
-fi
-chmod 0644 "$BAR_POSITION_FILE" 2>/dev/null || true
-install -m 0644 "$REPO_DIR/configs/wlogout/layout" "$CONFIG/wlogout/layout"
 install -m 0644 "$REPO_DIR/configs/gtk/settings.ini" "$CONFIG/gtk-3.0/settings.ini"
 install -m 0644 "$REPO_DIR/configs/gtk/settings.ini" "$CONFIG/gtk-4.0/settings.ini"
-install -m 0644 "$REPO_DIR/scripts/help.txt" "$CONFIG/labwc/help.txt"
+install -m 0644 "$REPO_DIR/scripts/help.txt" "$CONFIG/icewm/help.txt"
 
 # Voci desktop per i tool (compaiono in Fuzzel e nel menu)
-cat > "$APPDATA/labwc-theme-switcher.desktop" <<EOF
+cat > "$APPDATA/icewm-theme-switcher.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Cambia tema Labwc
+Name=Cambia tema IceWM
 Comment=Scegli tra blu, rosso tenue e verde salvia
-Exec=$HOME/.local/bin/labwc-theme-switcher
+Exec=$HOME/.local/bin/icewm-theme-switcher
 Icon=preferences-desktop-theme
 Terminal=false
 Categories=Settings;
-Keywords=labwc;tema;tema;colori;
+Keywords=icewm;tema;tema;colori;
 EOF
-cat > "$APPDATA/labwc-menu-editor.desktop" <<EOF
+cat > "$APPDATA/icewm-menu-editor.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Editor menu Labwc
+Name=Editor menu IceWM
 Comment=Aggiungi o rimuovi applicazioni dal menu del tasto destro
-Exec=$HOME/.local/bin/labwc-menu-editor
+Exec=$HOME/.local/bin/icewm-menu-editor
 Icon=applications-system
 Terminal=false
 Categories=Settings;Utility;
-Keywords=labwc;menu;applicazioni;
+Keywords=icewm;menu;applicazioni;
 EOF
-cat > "$APPDATA/labwc-help.desktop" <<EOF
+cat > "$APPDATA/icewm-help.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Aiuto Labwc
+Name=Aiuto IceWM
 Comment=Scorciatoie, configurazione e soluzioni ai problemi
-Exec=$HOME/.local/bin/labwc-help
+Exec=$HOME/.local/bin/icewm-help
 Icon=help-browser
 Terminal=false
 Categories=Documentation;
-Keywords=labwc;aiuto;scorciatoie;
+Keywords=icewm;aiuto;scorciatoie;
 EOF
-cat > "$APPDATA/labwc-update-gui.desktop" <<EOF
+cat > "$APPDATA/icewm-update-gui.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Controlli aggiornamenti script labwc-q4os
+Name=Controlli aggiornamenti script icewm-q4os
 Comment=Controlla, abilita o disabilita gli avvisi di nuova versione
-Exec=$HOME/.local/bin/labwc-update-gui
+Exec=$HOME/.local/bin/icewm-update-gui
 Icon=software-update-available
 Terminal=false
 Categories=Settings;System;
-Keywords=labwc;aggiornamenti;versione;update;
+Keywords=icewm;aggiornamenti;versione;update;
 EOF
-cat > "$APPDATA/labwc-fuzzel-apps.desktop" <<EOF
+cat > "$APPDATA/icewm-preferences.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=App in Fuzzel
-Comment=Aggiungi o rimuovi applicazioni dal launcher Fuzzel, con icona
-Exec=$HOME/.local/bin/labwc-fuzzel-apps
-Icon=applications-other
-Terminal=false
-Categories=Settings;Utility;
-Keywords=fuzzel;launcher;app;aggiungi;rimuovi;icona;
-EOF
-cat > "$APPDATA/labwc-login-theme.desktop" <<EOF
-[Desktop Entry]
-Type=Application
-Name=Schermata di login
-Comment=Scegli tra tre temi di login e sincronizza i colori con lo sfondo
-Exec=$HOME/.local/bin/labwc-login-theme
-Icon=preferences-desktop-theme
-Terminal=false
-Categories=Settings;System;
-Keywords=login;sddm;tema;schermata;blu;rosso;verde;
-EOF
-cat > "$APPDATA/labwc-preferences.desktop" <<EOF
-[Desktop Entry]
-Type=Application
-Name=Preferenze della scrivania Labwc
-Comment=Tema, icone, tastiera, desktop e strumenti Labwc
-Exec=$HOME/.local/bin/labwc-preferences
+Name=Preferenze della scrivania IceWM
+Comment=Tema, icone, tastiera, desktop e strumenti IceWM
+Exec=$HOME/.local/bin/icewm-preferences
 Icon=preferences-desktop
 Terminal=false
 Categories=Settings;
-Keywords=labwc;preferenze;tema;tastiera;desktop;
+Keywords=icewm;preferenze;tema;tastiera;desktop;
 EOF
-cat > "$APPDATA/labwc-screen-scaler.desktop" <<EOF
+cat > "$APPDATA/icewm-app-manager.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Scala dimensioni dello schermo
-Comment=DPI e fattore di scala per labwc (port del tool Q4OS)
-Exec=$HOME/.local/bin/labwc-screen-scaler
-Icon=preferences-desktop-display
-Terminal=false
-Categories=Settings;Utility;
-Keywords=labwc;schermo;scala;dpi;hidpi;
-EOF
-cat > "$APPDATA/labwc-app-manager.desktop" <<EOF
-[Desktop Entry]
-Type=Application
-Name=App nel menu Labwc
+Name=App nel menu IceWM
 Comment=Cerca app, tasto destro per preferiti e categorie
-Exec=$HOME/.local/bin/labwc-app-manager
+Exec=$HOME/.local/bin/icewm-app-manager
 Icon=applications-system
 Terminal=false
 Categories=Settings;Utility;
-Keywords=labwc;menu;preferiti;categorie;app;
+Keywords=icewm;menu;preferiti;categorie;app;
 EOF
-cat > "$APPDATA/labwc-sysinfo.desktop" <<EOF
+cat > "$APPDATA/icewm-sysinfo.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Informazioni Labwc
+Name=Informazioni IceWM
 Comment=Versione script, applicazioni, stato sessione e link repository
-Exec=$HOME/.local/bin/labwc-terminal --run $HOME/.local/bin/labwc-sysinfo
+Exec=$HOME/.local/bin/icewm-terminal --run $HOME/.local/bin/icewm-sysinfo
 Icon=help-about
 Terminal=false
 Categories=System;Documentation;
-Keywords=labwc;informazioni;versione;repo;
+Keywords=icewm;informazioni;versione;repo;
 EOF
-cat > "$APPDATA/labwc-zram.desktop" <<EOF
+cat > "$APPDATA/icewm-zram.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=ZRAM — Memoria compressa
 Comment=Attiva, disattiva e monitora zram con indicatori grafici
-Exec=$HOME/.local/bin/labwc-zram
+Exec=$HOME/.local/bin/icewm-zram
 Icon=utilities-system-monitor
 Terminal=false
 Categories=System;Settings;
 Keywords=zram;ram;swap;memoria;prestazioni;
 EOF
-cat > "$APPDATA/labwc-doctor.desktop" <<EOF
+cat > "$APPDATA/icewm-doctor.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Diagnostica Labwc
+Name=Diagnostica IceWM
 Comment=Controlla e ripara configurazione, barra, menu e sessione Wayland
-Exec=$HOME/.local/bin/labwc-terminal --run $HOME/.local/bin/labwc-doctor --fix
+Exec=$HOME/.local/bin/icewm-terminal --run $HOME/.local/bin/icewm-doctor --fix
 Icon=applications-system
 Terminal=false
 Categories=System;Settings;
-Keywords=labwc;diagnostica;ripara;log;
+Keywords=icewm;diagnostica;ripara;log;
 EOF
-chmod 0644 "$APPDATA/labwc-theme-switcher.desktop" \
-          "$APPDATA/labwc-menu-editor.desktop" \
-          "$APPDATA/labwc-help.desktop" \
-          "$APPDATA/labwc-zram.desktop" \
-          "$APPDATA/labwc-doctor.desktop" \
-          "$APPDATA/labwc-app-manager.desktop" \
-          "$APPDATA/labwc-update-gui.desktop" \
-          "$APPDATA/labwc-login-theme.desktop" \
-          "$APPDATA/labwc-fuzzel-apps.desktop" \
-          "$APPDATA/labwc-preferences.desktop" \
-          "$APPDATA/labwc-sysinfo.desktop"
+chmod 0644 "$APPDATA/icewm-theme-switcher.desktop" \
+          "$APPDATA/icewm-menu-editor.desktop" \
+          "$APPDATA/icewm-help.desktop" \
+          "$APPDATA/icewm-zram.desktop" \
+          "$APPDATA/icewm-doctor.desktop" \
+          "$APPDATA/icewm-app-manager.desktop" \
+          "$APPDATA/icewm-update-gui.desktop" \
+          "$APPDATA/icewm-preferences.desktop" \
+          "$APPDATA/icewm-sysinfo.desktop"
 
-# Collegamenti browser: uno normale per Labwc e uno "(cage)" a schermo intero.
+# Collegamenti browser: uno normale per IceWM e uno "(cage)" a schermo intero.
 create_browser_shortcuts() {
     local browser="$1" name="$2" cmd="$3" icon="${4:-$1}"
     case "$WANT_BROWSER" in
@@ -3073,7 +2833,7 @@ create_browser_shortcuts() {
     esac
     if [ "$browser" = "firefox" ]; then
         # Nasconde la voce di sistema: nel menu restano solo le due voci
-        # labwc-q4os (normale e cage), senza duplicati.
+        # icewm-q4os (normale e cage), senza duplicati.
         cat >"$APPDATA/firefox-esr.desktop" <<EOF
 [Desktop Entry]
 Type=Application
@@ -3085,56 +2845,19 @@ EOF
 [Desktop Entry]
 Type=Application
 Name=$name
-Comment=$name nella sessione Labwc
+Comment=$name nella sessione IceWM
 Exec=$cmd
 Icon=$icon
 Terminal=false
 Categories=Network;WebBrowser;
 Keywords=browser;web;$browser;
-X-Labwc-Q4OS=true
-EOF
-    cat >"$APPDATA/$browser-cage.desktop" <<EOF
-[Desktop Entry]
-Type=Application
-Name=$name (cage)
-Comment=$name a schermo intero con Cage; salva i documenti prima
-Exec=$HOME/.local/bin/labwc-cage --ask -- $cmd
-Icon=$icon
-Terminal=false
-Categories=Network;WebBrowser;
-Keywords=browser;web;$browser;cage;
-X-Labwc-Q4OS=true
+X-IceWM-Q4OS=true
 EOF
 }
 create_browser_shortcuts chromium Chromium chromium
 create_browser_shortcuts firefox "Firefox ESR" firefox-esr firefox-esr
-if [ "$WANT_FREETUBE" -eq 1 ]; then
-    cat >"$APPDATA/freetube.desktop" <<EOF
-[Desktop Entry]
-Type=Application
-Name=FreeTube
-Comment=YouTube con GUI nella sessione Labwc
-Exec=$HOME/.local/bin/labwc-freetube
-Icon=video-x-generic
-Terminal=false
-Categories=AudioVideo;Video;
-Keywords=youtube;video;freetube;cage;
-X-Labwc-Q4OS=true
-EOF
-    cat >"$APPDATA/freetube-cage.desktop" <<EOF
-[Desktop Entry]
-Type=Application
-Name=FreeTube (cage)
-Comment=FreeTube a schermo intero con Cage; pulsante X per chiudere
-Exec=$HOME/.local/bin/labwc-cage --ask -- $HOME/.local/bin/labwc-freetube-cage
-Icon=video-x-generic
-Terminal=false
-Categories=AudioVideo;Video;
-Keywords=youtube;video;freetube;cage;
-X-Labwc-Q4OS=true
-EOF
-fi
-rm -f "$APPDATA/gtk-pipe-viewer.desktop" "$APPDATA/labwc-youtube.desktop"
+rm -f "$APPDATA"/*-cage.desktop "$APPDATA/freetube.desktop" \
+    "$APPDATA/gtk-pipe-viewer.desktop" "$APPDATA/icewm-youtube.desktop" 2>/dev/null || true
 
 # -----------------------------------------------------------------------------
 # Sfondi: copia quelli pre-generati (istantaneo), genera solo se mancano
@@ -3167,186 +2890,55 @@ fi
 # Applicazione tema e menu
 # -----------------------------------------------------------------------------
 log "Applicazione tema $(theme_label "$THEME")..."
-LABWC_Q4OS_SHARE="$SHARE" LABWC_Q4OS_SKIP_LOGIN=1 \
-    bash "$REPO_DIR/scripts/labwc-theme-apply" "$THEME" --no-reload --quiet
+ICEWM_Q4OS_SHARE="$SHARE" ICEWM_Q4OS_SKIP_LOGIN=1 \
+    bash "$REPO_DIR/scripts/icewm-theme-apply" "$THEME" --no-reload --quiet
 ok "Tema applicato."
 
 log "Generazione menu dinamico..."
 python3 "$SHARE/scripts/render-menu.py" --render
+if [ -f "$CONFIG/icewm/menu" ]; then
+    install -m 0644 "$CONFIG/icewm/menu" "$HOME/.icewm/menu"
+fi
 ok "Menu pronto."
 
 # -----------------------------------------------------------------------------
 # Sessione Wayland nel display manager
 # -----------------------------------------------------------------------------
-install_sddm_theme() {
-    local themes_root="$REPO_DIR/configs/sddm/themes"
-    local dest="/usr/share/sddm/themes/labwc-q4os"
-    local state_file="/var/lib/sddm/state.conf"
-    local user_name="${USER:-$(id -un)}"
-    local variant
-    local selected="${SDDM_VARIANT:-$THEME}"
-
-    [ -d "$themes_root/$selected" ] || {
-        warn "Tema login $selected non trovato in $themes_root: SDDM resta invariato."
-        return 0
-    }
-
-    log "Installazione dei tre temi login (Aurora Card, Split Studio, Bottom Dock)..."
-    sudo install -d -m 0755 /usr/share/labwc-q4os/login-themes
-    for variant in nordic-cobalt muted-crimson sage-emerald; do
-        sudo rm -rf "/usr/share/labwc-q4os/login-themes/$variant"
-        sudo cp -a "$themes_root/$variant" "/usr/share/labwc-q4os/login-themes/$variant"
-        sudo chown -R root:root "/usr/share/labwc-q4os/login-themes/$variant"
-        sudo chmod -R a+rX "/usr/share/labwc-q4os/login-themes/$variant"
-    done
-    # Logo "tono su tono" per ogni tema login: stesso trattamento degli sfondi.
-    if sudo python3 "$REPO_DIR/scripts/generate-login-logo.py" \
-        --themes-dir /usr/share/labwc-q4os/login-themes \
-        --logo "$REPO_DIR/configs/logo/rl-dev.png" --width 1920 --height 1080 >/dev/null 2>&1; then
-        ok "Logo tono su tono generato per i tre temi login."
-    else
-        warn "Logo login non generato (python3-pil o logo mancanti)."
-    fi
-    if sudo /usr/local/libexec/labwc-q4os/login-theme-apply "$selected"; then
-        ok "Tema login applicato: $selected ($dest)"
-    else
-        warn "Applicazione del tema login non riuscita: SDDM resta invariato."
-    fi
-
-    sudo install -d -m 0755 /etc/sddm.conf.d
-    # 99- vince sui drop-in di Plasma (kde_settings.conf, 90-...) e sul tema
-    # Breeze gia' selezionato. DisplayServer=x11 e' quello supportato dal tema.
-    sudo rm -f /etc/sddm.conf.d/90-labwc-q4os.conf \
-        /etc/sddm.conf.d/99-labwc-q4os.conf \
-        /etc/sddm.conf.d/zz-labwc-q4os.conf
-    if [ "$PLASMA_LOGIN" -eq 1 ]; then
-        warn "Login SDDM/Plasma rilevato: forzo tema labwc-q4os e sessione Labwc."
-    fi
-    sudo tee /etc/sddm.conf.d/zz-labwc-q4os.conf >/dev/null <<EOF
-# Generato da labwc-q4os — https://github.com/reverseloop-dev/labwc-q4os
-# Deve restare l'ultimo drop-in: vince sui temi Plasma/Breeze.
-[General]
-DisplayServer=x11
-InputMethod=$([ "$ENABLE_TOUCH" -eq 1 ] && echo qtvirtualkeyboard || true)
-
-[Theme]
-Current=labwc-q4os
-
-[Users]
-DefaultSession=labwc.desktop
-RememberLastSession=true
-ReuseSession=true
-EOF
-    sudo chmod 0644 /etc/sddm.conf.d/zz-labwc-q4os.conf
-
-    sudo install -d -m 0755 /var/lib/sddm
-    if [ ! -f "$state_file" ] || [ "$WANT_SDDM" -eq 1 ]; then
-        sudo tee "$state_file" >/dev/null <<EOF
-[Last]
-User=$user_name
-Session=labwc.desktop
-EOF
-        sudo chmod 0644 "$state_file"
-        ok "Sessione predefinita SDDM: Labwc"
-    elif [ "$DM_NAME" = "sddm" ]; then
-        if sudo grep -q '^Session=' "$state_file"; then
-            sudo sed -i 's|^Session=.*|Session=labwc.desktop|' "$state_file"
-        else
-            printf 'Session=labwc.desktop\n' | sudo tee -a "$state_file" >/dev/null
-        fi
-        sudo chmod 0644 "$state_file"
-        ok "Sessione SDDM predefinita aggiornata: Labwc"
-    fi
-}
-
-log "Registrazione sessione Labwc nel display manager..."
-# Wrapper di sessione: garantisce HOME/config anche con login Plasma/SDDM.
-sudo install -d -m 0755 /usr/local/libexec/labwc-q4os
-sudo install -m 0755 "$REPO_DIR/scripts/labwc-session-launch" \
-    /usr/local/libexec/labwc-q4os/labwc-session
+log "Registrazione sessione IceWM in /usr/share/xsessions..."
+sudo install -d -m 0755 /usr/local/libexec/icewm-q4os
+sudo install -m 0755 "$REPO_DIR/scripts/icewm-session-launch" \
+    /usr/local/libexec/icewm-q4os/icewm-session
 session_tmp="$(mktemp)"
 cat > "$session_tmp" <<'EOF'
 [Desktop Entry]
-Name=Labwc
-Comment=Desktop Wayland moderno (labwc-q4os by reverseloop-dev)
-Exec=/usr/local/libexec/labwc-q4os/labwc-session
-TryExec=/usr/local/libexec/labwc-q4os/labwc-session
+Name=IceWM
+Comment=Desktop leggero X11 (icewm-q4os by reverseloop-dev)
+Exec=/usr/local/libexec/icewm-q4os/icewm-session
+TryExec=/usr/local/libexec/icewm-q4os/icewm-session
 Type=Application
-DesktopNames=labwc
-Keywords=wayland;labwc;q4os;
+DesktopNames=IceWM
+Keywords=x11;icewm;q4os;
 EOF
-sudo install -d -m 0755 /usr/share/wayland-sessions
-sudo install -m 0644 "$session_tmp" /usr/share/wayland-sessions/labwc.desktop
+sudo install -d -m 0755 /usr/share/xsessions
+sudo install -m 0644 "$session_tmp" /usr/share/xsessions/icewm-q4os.desktop
 rm -f "$session_tmp"
-ok "Sessione disponibile: /usr/share/wayland-sessions/labwc.desktop"
+ok "Sessione disponibile: /usr/share/xsessions/icewm-q4os.desktop"
 
-# Helper root (aggiornamenti e tema login).
-log "Installazione helper root (aggiornamenti e tema login)..."
-sudo install -d -m 0755 /usr/local/libexec/labwc-q4os
-sudo install -m 0755 "$REPO_DIR/scripts/labwc-update-toggle" \
-    /usr/local/libexec/labwc-q4os/update-toggle
-# Login: applica uno dei tre temi SDDM (sorgenti root-owned in /usr/share).
-sudo install -m 0755 "$REPO_DIR/scripts/labwc-login-theme-apply" \
-    /usr/local/libexec/labwc-q4os/login-theme-apply
-# Bluetooth: salva la scelta dell'utente e la riapplica a ogni avvio.
+# Helper root (aggiornamenti e Bluetooth).
+sudo install -m 0755 "$REPO_DIR/scripts/icewm-update-toggle" \
+    /usr/local/libexec/icewm-q4os/update-toggle
 sudo install -m 0755 "$REPO_DIR/scripts/bluetooth-state" \
-    /usr/local/libexec/labwc-q4os/bluetooth-state
+    /usr/local/libexec/icewm-q4os/bluetooth-state
 
-# Preferenza login: normalmente scritta da labwc-theme-apply; default = tema.
-mkdir -p "$CONFIG/labwc"
-if [ ! -f "$CONFIG/labwc/login.conf" ]; then
-    printf 'follow_theme=1\nvariant=%s\n' "$THEME" > "$CONFIG/labwc/login.conf"
-    chmod 0644 "$CONFIG/labwc/login.conf"
-fi
-SDDM_VARIANT="$THEME"
-if grep -q '^follow_theme=0' "$CONFIG/labwc/login.conf"; then
-    saved_variant="$(sed -n 's/^variant=//p' "$CONFIG/labwc/login.conf" | head -n1)"
-    case "$saved_variant" in
-        nordic-cobalt|muted-crimson|sage-emerald) SDDM_VARIANT="$saved_variant" ;;
-    esac
+sudo install -d -m 0755 /etc/icewm-q4os
+if [ ! -f /etc/icewm-q4os/update-check.enabled ]; then
+    printf '1\n' | sudo tee /etc/icewm-q4os/update-check.enabled >/dev/null
+    sudo chmod 0644 /etc/icewm-q4os/update-check.enabled
 fi
 
-install_sddm_theme
-
-sudo install -d -m 0755 /etc/labwc-q4os
-if [ ! -f /etc/labwc-q4os/update-check.enabled ]; then
-    printf '1\n' | sudo tee /etc/labwc-q4os/update-check.enabled >/dev/null
-    sudo chmod 0644 /etc/labwc-q4os/update-check.enabled
-fi
-if "$REPO_DIR/scripts/labwc-update-check" --is-enabled >/dev/null 2>&1; then
-    ok "Controllo aggiornamenti: attivo (disattivabile dall'utente, riattivazione con password root)."
-else
-    warn "Controllo aggiornamenti disattivato; riattivalo dal pannello con la password root."
-fi
-
-if [ "$WANT_SDDM" -eq 1 ]; then
-    if command -v sddm >/dev/null 2>&1; then
-        log "Configurazione di SDDM come display manager..."
-        sudo install -d -m 0755 /etc/X11
-        if sudo systemctl enable sddm.service >/dev/null 2>&1; then
-            if sudo ln -sf /usr/lib/systemd/system/sddm.service /etc/systemd/system/display-manager.service &&
-               printf '/usr/bin/sddm\n' | sudo tee /etc/X11/default-display-manager >/dev/null; then
-                sudo systemctl disable tdm.service tdm-trinity.service >/dev/null 2>&1 || true
-                SDDM_ENABLED=1
-                ok "SDDM attivato: al prossimo avvio scegli Labwc dal login."
-            else
-                warn "Configurazione del display manager non riuscita: TDM resta disponibile."
-            fi
-        else
-            warn "Impossibile abilitare SDDM: TDM resta il display manager."
-        fi
-    else
-        warn "SDDM non installato: TDM resta il display manager."
-    fi
-fi
-
-if systemctl is-active --quiet tdm.service 2>/dev/null || systemctl is-active --quiet tdm-trinity.service 2>/dev/null; then
-    if [ "$WANT_SDDM" -eq 1 ] && command -v sddm >/dev/null 2>&1; then
-        info "TDM e' ancora attivo in questa sessione; SDDM partira' al prossimo riavvio."
-    else
-        warn "TDM e' attivo: alcune versioni non elencano sessioni Wayland."
-        warn "Se Labwc non compare al login, usa SDDM oppure avvia 'dbus-run-session labwc' da TTY."
-    fi
+if [ "$DM_NAME" = "tdm" ] || [ "$DM_NAME" = "tdm-trinity" ]; then
+    info "TDM resta il display manager di Q4OS: scegli 'IceWM' al login."
+    info "Se non compare, da console: startx /usr/local/libexec/icewm-q4os/icewm-session"
 fi
 
 # -----------------------------------------------------------------------------
@@ -3356,7 +2948,7 @@ if command -v zramctl >/dev/null 2>&1; then
     log "Configurazione zram (zstd, 50%, priorita' 100)..."
     backup_file /etc/default/zramswap "system/zramswap"
     sudo tee /etc/default/zramswap >/dev/null <<'EOF'
-# Generato da labwc-q4os — https://github.com/reverseloop-dev/labwc-q4os
+# Generato da icewm-q4os — https://github.com/reverseloop-dev/icewm-q4os-32bit
 ALGO=zstd
 PERCENT=50
 PRIORITY=100
@@ -3394,17 +2986,17 @@ fi
 
 if [ "$ENABLE_SWAPPINESS" -eq 1 ]; then
     log "Configurazione parametri memoria (swappiness=$SWAPPINESS_VALUE)..."
-    backup_file /etc/sysctl.d/99-labwc-performance.conf "system/99-labwc-performance.conf"
+    backup_file /etc/sysctl.d/99-icewm-performance.conf "system/99-icewm-performance.conf"
     {
-        printf '# Generato da labwc-q4os — https://github.com/reverseloop-dev/labwc-q4os\n'
+        printf '# Generato da icewm-q4os — https://github.com/reverseloop-dev/icewm-q4os-32bit\n'
         printf '# zram: %s\n' "$([ "$ENABLE_ZRAM" -eq 1 ] && echo si || echo no)"
         printf 'vm.swappiness=%s\n' "$SWAPPINESS_VALUE"
         printf 'vm.vfs_cache_pressure=50\n'
         if [ "$ENABLE_ZRAM" -eq 1 ]; then
             printf 'vm.page-cluster=0\n'
         fi
-    } | sudo tee /etc/sysctl.d/99-labwc-performance.conf >/dev/null
-    if sudo sysctl -p /etc/sysctl.d/99-labwc-performance.conf >/dev/null 2>&1; then
+    } | sudo tee /etc/sysctl.d/99-icewm-performance.conf >/dev/null
+    if sudo sysctl -p /etc/sysctl.d/99-icewm-performance.conf >/dev/null 2>&1; then
         ok "Parametri memoria applicati."
     else
         sudo sysctl --system >/dev/null 2>&1 || warn "sysctl ha segnalato errori."
@@ -3417,10 +3009,6 @@ fi
 backup_finalize
 
 # Opzioni persistenti: l'aggiornamento in-app le riusa invece dei default.
-keep_tdm=0
-if { [ "$DM_NAME" = "tdm" ] || [ "$DM_NAME" = "tdm-trinity" ]; } && [ "$WANT_SDDM" -eq 0 ]; then
-    keep_tdm=1
-fi
 sudo install -d -m 0755 "$(dirname "$INSTALL_OPTIONS")"
 sudo tee "$INSTALL_OPTIONS" >/dev/null <<EOF
 SHELL=$WANT_SHELL
@@ -3438,24 +3026,23 @@ BROWSER=$WANT_BROWSER
 QPDFVIEW=$WANT_QPDFVIEW
 FREETUBE=$WANT_FREETUBE
 KEYBOARD=$XKB_LAYOUT
-KEEP_TDM=$keep_tdm
 EOF
 sudo chmod 0644 "$INSTALL_OPTIONS"
-mkdir -p "$CONFIG/labwc"
-printf '%s\n' "$WANT_TERMINAL" >"$CONFIG/labwc/terminal"
-chmod 0644 "$CONFIG/labwc/terminal" 2>/dev/null || true
-if [ ! -f "$CONFIG/labwc/session-options.conf" ]; then
-    cat >"$CONFIG/labwc/session-options.conf" <<'EOF'
-# gestito da labwc-preferences
+mkdir -p "$CONFIG/icewm"
+printf '%s\n' "$WANT_TERMINAL" >"$CONFIG/icewm/terminal"
+chmod 0644 "$CONFIG/icewm/terminal" 2>/dev/null || true
+if [ ! -f "$CONFIG/icewm/session-options.conf" ]; then
+    cat >"$CONFIG/icewm/session-options.conf" <<'EOF'
+# gestito da icewm-preferences
 CLIPBOARD=1
 BATTERY_INDICATOR=1
 UPDATE_CHECK=1
 EOF
-    chmod 0644 "$CONFIG/labwc/session-options.conf" 2>/dev/null || true
+    chmod 0644 "$CONFIG/icewm/session-options.conf" 2>/dev/null || true
 fi
 
 log "Esecuzione della diagnostica finale..."
-if ! LABWC_Q4OS_SHARE="$SHARE" bash "$REPO_DIR/scripts/labwc-doctor" --quiet; then
+if ! ICEWM_Q4OS_SHARE="$SHARE" bash "$REPO_DIR/scripts/icewm-doctor" --quiet; then
     warn "La diagnostica ha segnalato errori. Apri 'Diagnostica e ripara desktop' dal menu."
 fi
 
@@ -3463,38 +3050,30 @@ fi
 # Verifica finale
 # -----------------------------------------------------------------------------
 log "Verifica finale..."
-[ -x "$CONFIG/labwc/autostart" ] || die "autostart non eseguibile."
-[ -f "$CONFIG/waybar/style.css" ] || die "style.css di Waybar mancante."
-[ -f "$CONFIG/fuzzel/fuzzel.ini" ] || die "fuzzel.ini mancante."
-[ -f "$CONFIG/labwc/themerc-override" ] || die "themerc-override mancante."
-[ -f "$CONFIG/labwc/shell" ] || die "marker shell mancante."
-[ -f "$CONFIG/labwc/terminal" ] || die "marker terminale mancante."
-[ -x "$BIN/labwc-terminal" ] || die "labwc-terminal mancante."
+[ -x "$HOME/.icewm/startup" ] || die "startup IceWM non eseguibile."
+[ -f "$CONFIG/icewm/terminal" ] || die "marker terminale mancante."
+[ -x "$BIN/icewm-terminal" ] || die "icewm-terminal mancante."
 [ -f "$SHARE/wallpapers/$THEME.png" ] || die "sfondo del tema mancante."
-[ -f "$CONFIG/labwc/menu.xml" ] || die "menu.xml mancante."
+[ -f "$HOME/.icewm/menu" ] || die "menu IceWM mancante."
+[ -f "$HOME/.icewm/preferences" ] || die "preferences IceWM mancante."
+[ -f "$HOME/.icewm/theme" ] || die "tema Nitrogen non configurato."
 [ -f "$SHARE/VERSION" ] || die "VERSION mancante."
 [ -f "$SHARE/version-info" ] || die "version-info mancante."
-[ -r "${XDG_DATA_HOME:-$HOME/.local/share}/icons/labwc-q4os/index.theme" ] || die "icon theme labwc-q4os mancante."
-[ -x /usr/local/libexec/labwc-q4os/login-theme-apply ] || die "helper tema login mancante."
-[ -x /usr/local/libexec/labwc-q4os/bluetooth-state ] || die "helper Bluetooth mancante."
-[ -x /usr/local/libexec/labwc-q4os/labwc-session ] || die "wrapper sessione labwc mancante."
-grep -q 'Exec=/usr/local/libexec/labwc-q4os/labwc-session' /usr/share/wayland-sessions/labwc.desktop ||
-    die "file sessione labwc non punta al wrapper."
-[ -f "$APPDATA/labwc-preferences.desktop" ] || die "voci .desktop mancanti in $APPDATA."
-for variant in nordic-cobalt muted-crimson sage-emerald; do
-    [ -f "/usr/share/labwc-q4os/login-themes/$variant/Main.qml" ] ||
-        die "tema login mancante: $variant"
-done
-for helper in labwc-theme-switcher labwc-menu-editor labwc-help labwc-reload labwc-screenshot labwc-zram labwc-bluetooth labwc-cage-app labwc-cage-hud labwc-doctor labwc-app-manager labwc-update-check labwc-update-copy labwc-update-popup labwc-update-run labwc-update-gui labwc-preferences labwc-terminal labwc-battery-indicator labwc-menu-watch labwc-desktop labwc-desktop-state labwc-desktop-status labwc-desktop-menu labwc-power-menu labwc-sysinfo labwc-touchscreen labwc-touch-tap labwc-login-theme labwc-fuzzel-apps labwc-minimized labwc-install-wizard labwc-cage labwc-freetube labwc-freetube-cage freetube-close-overlay labwc-cage-help; do
+[ -r "${XDG_DATA_HOME:-$HOME/.local/share}/icons/icewm-q4os/index.theme" ] || die "icon theme icewm-q4os mancante."
+[ -x /usr/local/libexec/icewm-q4os/bluetooth-state ] || die "helper Bluetooth mancante."
+[ -x /usr/local/libexec/icewm-q4os/icewm-session ] || die "wrapper sessione icewm mancante."
+grep -q 'Exec=/usr/local/libexec/icewm-q4os/icewm-session' /usr/share/xsessions/icewm-q4os.desktop ||
+    die "file sessione X11 non punta al wrapper."
+[ -f "$APPDATA/icewm-preferences.desktop" ] || die "voci .desktop mancanti in $APPDATA."
+for helper in icewm-theme-switcher icewm-menu-editor icewm-help icewm-reload icewm-screenshot icewm-zram icewm-bluetooth icewm-doctor icewm-app-manager icewm-update-check icewm-update-copy icewm-update-popup icewm-update-run icewm-update-gui icewm-preferences icewm-terminal icewm-menu-watch icewm-desktop icewm-desktop-state icewm-desktop-status icewm-desktop-menu icewm-power-menu icewm-sysinfo icewm-touchscreen icewm-touch-tap icewm-install-wizard; do
     [ -x "$BIN/$helper" ] || die "helper non eseguibile: $helper"
 done
 ok "Tutto in ordine."
 
-# Dopo una rimozione (es. Chromium) il menu deve essere ricaricato subito:
-# senza reconfigure labwc continuerebbe a mostrare il vecchio menu in memoria.
-if [ -n "${WAYLAND_DISPLAY:-}" ] && pgrep -x labwc >/dev/null 2>&1 &&
-    [ -x "$BIN/labwc-reload" ]; then
-    LABWC_Q4OS_SILENT=1 "$BIN/labwc-reload" >>"$STATE/session.log" 2>&1 ||
+# Dopo una rimozione (es. Chromium) il menu deve essere ricaricato subito.
+if [ -n "${DISPLAY:-}" ] && pgrep -x icewm >/dev/null 2>&1 &&
+    [ -x "$BIN/icewm-reload" ]; then
+    ICEWM_Q4OS_SILENT=1 "$BIN/icewm-reload" >>"$STATE/session.log" 2>&1 ||
         warn "Ricarica desktop non riuscita: usa 'Ricarica menu e desktop'."
     ok "Desktop e menu ricaricati (app rimosse/aggiunte subito)."
 fi
@@ -3510,17 +3089,17 @@ cat <<EOF
 
 ${C_GREEN}${C_BOLD}Installazione completata.${C_RESET}
 
-  Tema attivo ........ $(theme_label "$THEME")
-  Shell .............. $([ "$WANT_SHELL" = "noctalia" ] && echo "Noctalia v5 (barra, launcher, notifiche, sfondo, lock)" || echo "Waybar + Fuzzel")
-  Terminale .......... $([ "$WANT_TERMINAL" = "terminator" ] && echo "Terminator (evoluto, più risorse)" || echo "foot (leggero, default)")
+  Tema attivo ........ $(theme_label "$THEME") + Nitrogen
+  Desktop ............ IceWM X11 (taskbar nativa)
+  Terminale .......... $([ "$WANT_TERMINAL" = "terminator" ] && echo "Terminator (evoluto, più risorse)" || echo "xterm (leggero, default)")
   Trinity ............ $([ "$WANT_LOOKSWITCHER" -eq 1 ] && echo "LookSwitcher installato (solo sessione Trinity)" || echo "invariato")
   Layout tastiera .... $XKB_LAYOUT (login: $XKB_PRIMARY)
-  Touchscreen ........ $([ "$ENABLE_TOUCH" -eq 1 ] && echo "wvkbd + lisgd (swipe dal basso per la tastiera)" || echo "no")
-  Display manager .... $([ "$SDDM_ENABLED" -eq 1 ] && echo "SDDM (attivo al prossimo riavvio)" || echo "invariato")
-  Login .............. tema $(tr -d '[:space:]' < "$CONFIG/labwc/theme") (3 temi disponibili)
+  Touchscreen ........ $([ "$ENABLE_TOUCH" -eq 1 ] && echo "xinput + tap (se disponibile)" || echo "no")
+  Display manager .... ${DM_NAME:-non rilevato}
+  Login .............. sessioni X11 in /usr/share/xsessions
   Sfondi ............. $SHARE/wallpapers
-  Menu ............... $CONFIG/labwc/menu.xml
-  Preferite .......... $CONFIG/labwc/favorites.tsv
+  Menu ............... $HOME/.icewm/menu
+  Preferite .......... $CONFIG/icewm/favorites.tsv
   zram ............... $ZRAM_STATE (pannello nel menu)
   swappiness ......... $([ "$ENABLE_SWAPPINESS" -eq 1 ] && echo "$SWAPPINESS_VALUE" || echo "invariato")
   Browser ............ $(browser_label "$WANT_BROWSER")$(
@@ -3536,32 +3115,32 @@ ${C_GREEN}${C_BOLD}Installazione completata.${C_RESET}
       esac
   )
   qpdfview ........... $(if have qpdfview; then echo "installato"; else echo "non installato"; fi)
-  FreeTube ........... $(if command -v freetube >/dev/null 2>&1; then echo "installato (.deb)"; else echo "non installato"; fi)
   btop ............... $(if have btop; then echo "installato"; else echo "non installato"; fi)
   Backup ............. $BACKUP_DIR
   Log sessione ....... $STATE/session.log
 
 ${C_BOLD}Prossimi passi${C_RESET}
-  1. $([ "$SDDM_ENABLED" -eq 1 ] && echo "Riavvia il sistema per passare a SDDM." || echo "Esci dalla sessione corrente.").
-  2. Nel display manager scegli la sessione ${C_BOLD}Labwc${C_RESET}.
-     $([ "$SDDM_ENABLED" -eq 1 ] && echo "SDDM mostra le sessioni in basso a sinistra." || echo "Su TDM: Menu > Session Type > Labwc.").
-  3. $([ "$WANT_SHELL" = "noctalia" ] && echo "Al primo login Noctalia (barra, notifiche e sfondo) parte da sola." || echo "Al primo login Waybar, Mako e lo sfondo partono da soli.").
-  4. Se Labwc non compare, la diagnostica ti dice cosa fare:
-       labwc-doctor --fix-system
+  1. Esci dalla sessione corrente.
+  2. Al login Q4OS scegli la sessione ${C_BOLD}IceWM${C_RESET}.
+     Se non compare: da console usa
+       startx /usr/local/libexec/icewm-q4os/icewm-session
+  3. Al primo avvio parte il desktop IceWM con tema Nitrogen e sfondo.
+  4. Se qualcosa non va:
+       icewm-doctor --fix
 
 ${C_BOLD}Da ricordare${C_RESET}
-  Super+D .............. $([ "$WANT_SHELL" = "noctalia" ] && echo "launcher Noctalia" || echo "Fuzzel (launcher)")
-  Super+Invio .......... terminale scelto (foot o Terminator)
+  Super+D .............. dmenu (launcher)
+  Super+Invio .......... terminale scelto (xterm o Terminator)
   Tasto destro ......... menu completo + gestione app preferite
   Doppio clic sinistro . aiuto, scorciatoie e informazioni di sistema
   Tasto destro ......... ZRAM — memoria compressa (attiva/disattiva)
   Super+Shift+R ........ ricarica menu e desktop
   Super+Shift+T ........ cambia tema
   Super+Shift+H ........ aiuto completo
-  labwc-doctor ......... controlli e riparazione
+  icewm-doctor ......... controlli e riparazione
 
-Se stai gia' usando labwc, applica subito le modifiche con:
-  labwc-reload
+Se stai gia' usando icewm, applica subito le modifiche con:
+  icewm-reload
 
 EOF
 

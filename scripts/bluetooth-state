@@ -2,10 +2,10 @@
 # =============================================================================
 #  bluetooth-state - applica lo stato Bluetooth scelto dall'utente.
 #
-#  La scelta vive in /var/lib/labwc-q4os/bluetooth ("on" / "off") e viene
+#  La scelta vive in /var/lib/icewm-q4os/bluetooth ("on" / "off") e viene
 #  riapplicata in tre momenti: dalla regola udev quando l'adattatore compare,
-#  dal servizio di boot labwc-q4os-bluetooth.service (dopo systemd-rfkill e
-#  bluetooth.service), e da labwc-bluetooth quando l'utente cambia scelta.
+#  dal servizio di boot icewm-q4os-bluetooth.service (dopo systemd-rfkill e
+#  bluetooth.service), e da icewm-bluetooth quando l'utente cambia scelta.
 #
 #  Uso:
 #    bluetooth-state apply       applica lo stato salvato (root o udev)
@@ -18,7 +18,7 @@
 # =============================================================================
 set -euo pipefail
 
-STATE_FILE="${LABWC_BLUETOOTH_STATE:-/var/lib/labwc-q4os/bluetooth}"
+STATE_FILE="${LABWC_BLUETOOTH_STATE:-/var/lib/icewm-q4os/bluetooth}"
 if [ -n "${LABWC_BLUETOOTH_RFKILL:-}" ]; then
     RFKILL="$LABWC_BLUETOOTH_RFKILL"
 else

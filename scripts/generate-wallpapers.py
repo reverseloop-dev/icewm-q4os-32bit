@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Generatore di sfondi per labwc-q4os.
+Generatore di sfondi per icewm-q4os.
 
 Crea tre wallpaper astratti, moderni e coerenti con le palette dei temi:
   * nordic-cobalt  (blu profondo / ardesia)
@@ -12,7 +12,7 @@ esterno che possa rompersi. Ogni sfondo contiene la firma discreta
 "reverseloop-dev" in basso a destra.
 
 Uso:
-    ./generate-wallpapers.py --output ~/.local/share/labwc-q4os/wallpapers
+    ./generate-wallpapers.py --output ~/.local/share/icewm-q4os/wallpapers
     ./generate-wallpapers.py --width 1280 --height 720 --output preview
 """
 
@@ -314,7 +314,7 @@ def logo_path() -> str | None:
     """Trova il logo reverseloop-dev (repo o installazione)."""
     here = os.path.dirname(os.path.abspath(__file__))
     candidates = [
-        os.environ.get("LABWC_Q4OS_LOGO", ""),
+        os.environ.get("ICEWM_Q4OS_LOGO", ""),
         os.path.join(os.path.dirname(here), "logo", "rl-dev.png"),
         os.path.join(os.path.dirname(here), "configs", "logo", "rl-dev.png"),
         os.path.join(here, "rl-dev.png"),
@@ -389,7 +389,7 @@ def render(theme_name: str, width: int, height: int, output: str) -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Genera gli sfondi di labwc-q4os")
+    parser = argparse.ArgumentParser(description="Genera gli sfondi di icewm-q4os")
     parser.add_argument("--output", default="wallpapers", help="cartella di destinazione")
     parser.add_argument("--width", type=int, default=2560)
     parser.add_argument("--height", type=int, default=1440)

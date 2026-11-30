@@ -1,0 +1,5 @@
+#!/bin/sh
+# icewm-q4os 32-bit — avvio sessione IceWM
+# Eseguito da icewm-session. Tutto qui deve restare leggero e non bloccante.
+export PATH="$HOME/.local/bin:$PATH"
+[ -x "$HOME/.local/bin/icewm-session-start" ] && "$HOME/.local/bin/icewm-session-start" &

@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# =============================================================================
+#  icewm-terminal - apre il terminale X11 scelto dall'utente
+#
+#  Preferenza: ~/.config/icewm/terminal  (xterm|terminator)
+#  Default: xterm, il terminale leggero consigliato sui PC datati.
+# =============================================================================
+set -uo pipefail
+
+CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
+PREF="$CONFIG/icewm/terminal"
+FULLSCREEN=0
+RUN=0
+
+usage() {
+    sed -n '2,12p' "$0" | sed 's/^#  //'
+}
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --fullscreen) FULLSCREEN=1; shift ;;
+        --run) RUN=1; shift; break ;;
+        --help|-h) usage; exit 0 ;;
+        --version) printf 'icewm-terminal 1.0\n'; exit 0 ;;
+        --) shift; break ;;
+        -*) printf 'Opzione sconosciuta: %s\n' "$1" >&2; exit 2 ;;
+        *) break ;;
+    esac
+done
+
+terminal="xterm"
+if [ -r "$PREF" ]; then
+    value="$(tr -d '[:space:]' < "$PREF" 2>/dev/null || true)"
+    case "$value" in
+        xterm|terminator) terminal="$value" ;;
+    esac
+fi
+
+if ! command -v "$terminal" >/dev/null 2>&1; then
+    if command -v xterm >/dev/null 2>&1; then
+        terminal=xterm
+    elif command -v terminator >/dev/null 2>&1; then
+        terminal=terminator
+    else
+        terminal=""
+    fi
+fi
+
+fullscreen_arg=()
+[ "$FULLSCREEN" -eq 1 ] && fullscreen_arg=(-fullscreen)
+
+case "$terminal" in
+    terminator)
+        if [ "$RUN" -eq 1 ]; then
+            exec terminator "${fullscreen_arg[@]}" -x "$@"
+        fi
+        exec terminator "${fullscreen_arg[@]}"
+        ;;
+    xterm)
+        if [ "$RUN" -eq 1 ]; then
+            exec xterm -e "$@"
+        fi
+        exec xterm "${fullscreen_arg[@]}"
+        ;;
+esac
+
+if command -v x-terminal-emulator >/dev/null 2>&1; then
+    if [ "$RUN" -eq 1 ]; then
+        exec x-terminal-emulator -e "$@"
+    fi
+    exec x-terminal-emulator
+fi
+
+printf 'Nessun terminale disponibile: installa xterm.\n' >&2
+exit 1

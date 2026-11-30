@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  labwc-q4os — genera SHA256SUMS e aggiorna l'ancora in bootstrap.sh
+#  icewm-q4os — genera SHA256SUMS e aggiorna l'ancora in bootstrap.sh
 #
 #  Uso: scripts/make-checksums
 #  Richiede un albero pulito (file tracciati gia' committati/staged senza

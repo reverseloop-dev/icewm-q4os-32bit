@@ -1,6 +1,21 @@
-# Changelog — labwc-q4os
+# Changelog — icewm-q4os 32-bit
 
 Tutte le modifiche importanti del progetto. Formato ispirato a Keep a Changelog.
+
+## [1.0.0-icewm-test1] — port IceWM X11 32-bit
+
+- **Fase di test**: conversione sperimentale da labwc-q4os a IceWM X11 i386.
+- Tema obbligatorio **Nitrogen 1.8** (GPL-2), XPM originali conservati.
+- Sostituiti Waybar/Fuzzel/Mako/swaybg/wlogout/grim/slurp/swaylock con
+  taskbar IceWM, dmenu, dunst, feh, scrot, slock.
+- Rimosso Cage e tutta la catena Cage/HUD/FreeTube-Cage: su X11/254 MB
+  non porta benefici.
+- Noctalia e FreeTube esclusi su i386.
+- Profilo `--minimal` automatico sotto 500 MB RAM.
+- Sessione X11 in `/usr/share/xsessions/icewm-q4os.desktop`, TDM preservato.
+- README con banner TEST, strisce gialle/nere, Plop Boot Manager,
+  Compaq Presario 700 254 MB.
+- URL repository/bootstrap aggiornati a `icewm-q4os-32bit`.
 
 ## [1.28.12]
 

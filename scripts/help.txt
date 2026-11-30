@@ -1,501 +1,93 @@
-LABWC-Q4OS — GUIDA RAPIDA E SCORCIATOIE
-=======================================
-Desktop Wayland moderno per Q4OS / Debian
-https://github.com/reverseloop-dev/labwc-q4os
+icewm-q4os 32-bit — AIUTO
+=========================
 
-Questa guida e' sempre disponibile con:
-  • tasto destro sul desktop > "TOOL reverseloop" > "Aiuto, scorciatoie e sistema"
-  • Super + Shift + H
-  • comando: labwc-help
+TEST TEST TEST
+Progetto sperimentale per Q4OS basic 32-bit e PC con poca RAM
+(Compaq Presario 700, 254 MB). Fai un backup prima di provare.
 
+1. SESSIONE
+-----------
+IceWM è una sessione X11. Al login Q4OS/TDM scegli "IceWM".
+Se non compare, da console:
+  startx /usr/local/libexec/icewm-q4os/icewm-session
 
-1. TASTI RAPIDI
----------------
-Super = tasto Windows / Logo / Command.
+Logout: menu IceWM > Sessione > Esci, oppure Super+Shift+Q.
 
-  Super + Invio ......... Terminale (foot o Terminator, scelta in installazione)
-  Super + D ............. Launcher: Noctalia (se attivo) o Fuzzel
-  Super + Spazio ........ Launcher Fuzzel (alternativo)
-  Alt + F2 .............. Launcher Fuzzel (alternativo)
-  Super + E ............. File manager (pcmanfm)
-  Super + Q ............. Chiudi la finestra attiva
-  Alt + F4 .............. Chiudi la finestra attiva
-  Super + A ............. Massimizza / ripristina
-  Super + F ............. Schermo intero
-  Super + Freccia ....... Aggancia a sinistra / destra / alto / basso
-  Super + Tab ........... Finestra successiva
-  Super + Shift + Tab ... Finestra precedente
-  Alt + Tab ............. Finestra successiva
-  Super + 1..4 .......... Vai al desktop 1..4
-  Super + Shift + 1..4 .. Sposta la finestra sul desktop 1..4
+2. TASTI
+--------
+Super+D .............. dmenu (cerca applicazioni)
+Super+Invio .......... xterm (o Terminator)
+Super+L .............. blocca schermo (slock)
+Print ................ screenshot intero
+Shift+Print .......... screenshot area
+Super+Shift+R ........ ricarica menu e desktop
+Super+Shift+T ........ cambia palette/sfondo
+Super+Shift+H ........ questo aiuto
+Super+Shift+Q ........ menu sessione
+Tasti volume ......... icewm-audio-key (ALSA/PulseAudio)
 
-  Super + Shift + R ..... Ricarica menu, tema e Waybar
-  Super + Shift + T ..... Cambia tema (blu / rosso / verde)
-  Super + Shift + M ..... Aggiungi o rimuovi app dal menu
-  Super + Shift + H ..... Questa guida
-  Super + Shift + S ..... Screenshot area (grim + slurp)
-  Stampa (Print) ........ Screenshot area (grim + slurp)
-  Super + Stampa ........ Screenshot schermo intero
-  Super + L ............. Blocca lo schermo (swaylock)
-  Super + Ctrl + L ...... Menu sessione (power-menu)
+3. MENU E APP
+-------------
+Menu principale: pulsante IceWM nella taskbar.
+Menu completo: TOOL reverseloop (preferenze, tema, doctor, zram,
+screenshot, sessione, sistema).
+App preferite: App e menu > Gestisci app e preferite.
+Il menu si rigenera quando installi/rimuovi applicazioni.
 
-  Tasti multimediali .... Volume, mute, microfono, play/next/prev
-  Tasti luminosita' ..... Luminosita' schermo (brightnessctl)
-
-Finestre:
-  • tre pulsanti classici ....... riduci a icona, ingrandisci, chiudi
-  • decorazioni ................. lato server labwc (GTK_CSD=0)
-
-Mouse:
-  • Tasto destro sul desktop ....... menu completo labwc
-  • File manager > RIDOTTO AD ICONA .. finestre ridotte; clic per ripristinare
-  • Doppio clic sinistro sul desktop guida, scorciatoie e informazioni di sistema
-  • Tasto destro sul titolo ........ menu della finestra
-  • Rotellina sul desktop .......... cambia desktop
-  • Tasto destro su Waybar icona menu ..... editor del menu
-  • Tasto destro su Waybar icona sessione ..... blocca lo schermo
-
-
-2. FUZZEL (LAUNCHER)
---------------------
-Fuzzel si apre con Super + D, Super + Spazio o Alt + F2.
-
-  • Scrivi il nome dell'app per filtrare.
-  • Freccia su/giu' per selezionare, Invio per aprire.
-  • Esc per chiudere.
-  • Fuzzel ha icone, bordi arrotondati e colori sincronizzati al tema.
-
-Modalita' dmenu (per script):
-  printf 'Voce 1\nVoce 2\n' | fuzzel --dmenu
-  fuzzel --dmenu < lista.txt
-  scelta="$(printf 'Si\nNo\n' | fuzzel --dmenu --prompt='Confermi? ')"
-
-Configurazione:  ~/.config/fuzzel/fuzzel.ini
-Dopo una modifica, Fuzzel la applica alla prossima apertura.
-
-LINK DENTRO FUZZEL
-------------------
-Fuzzel mostra i collegamenti come normali voci .desktop. Per aggiungerne uno:
-  1. crea ~/.local/share/applications/mio-link.desktop
-  2. contenuto:
-       [Desktop Entry]
-       Type=Application
-       Name=Mio link
-       Comment=Sito web preferito
-       Exec=xdg-open https://example.com
-       Icon=web-browser
-       Terminal=false
-       Categories=Network;
-  3. esegui:
-       update-desktop-database ~/.local/share/applications
-  4. apri Fuzzel e cerca "Mio link".
-
-Per rimuoverlo:
-       rm ~/.local/share/applications/mio-link.desktop
-       update-desktop-database ~/.local/share/applications
-
-Lo stesso link compare anche nel menu del tasto destro nella categoria Internet.
-
-
-3. MENU DEL TASTO DESTRO
-------------------------
-Il menu e' organizzato in:
-  ★ App preferite ....... scelte da te, sempre in cima
-  Categorie ............. Internet, Multimedia, Grafica, Ufficio,
-                          Sviluppo, Giochi, Sistema, Accessori...
-  TOOL reverseloop ....... strumenti, tema, aiuto, sessione
-
-Per aggiungere o rimuovere programmi:
-  tasto destro > "TOOL reverseloop" > "Gestisci app e preferite"
-  (labwc-app-manager, con menu contestuale tasto destro)
-  oppure "Editor rapido del menu" / Super + Shift + M.
-
-Fuzzel non supporta un menu contestuale per singola voce. Per l'equivalente
-del tasto destro su un'app: apri "App nel menu Labwc", cerca l'app e fai
-tasto destro sulla riga per aggiungerla ai preferiti, spostarla in categoria
-(es. Multimedia) o rimuoverla.
-
-APP IN FUZZEL (aggiungi/rimuovi con icona):
-  tasto destro > "TOOL reverseloop" > "App in Fuzzel"
-  • aggiungi: nome, comando (con sfoglia file), commento e icona
-  • icona: scegli dal set installato oppure un file PNG/SVG
-  • rimuovi: solo le voci create dall'utente in ~/.local/share/applications
-  • le applicazioni di sistema non vengono mai eliminate
-  equivalente da terminale:
-    labwc-fuzzel-apps --list
-    labwc-fuzzel-apps --add "Nome" --exec /percorso/app --icon icona
-    labwc-fuzzel-apps --remove nome.desktop
-
-Rimozione di una preferita:
-  tasto destro > "TOOL reverseloop" > "Gestisci app e preferite"
-  poi pulsante destro sulla riga dell'app > "Rimuovi dai preferiti"
-
-L'editor legge i file .desktop da:
-  /usr/share/applications
-  /usr/local/share/applications
-  ~/.local/share/applications
-  esportazioni Flatpak
-
-Dopo ogni modifica il menu viene rigenerato e labwc ricaricato subito.
-Le preferite sono salvate in:
-  ~/.config/labwc/favorites.tsv
-
-NON modificare menu.xml a mano: viene rigenerato automaticamente.
-Se vuoi comunque ispezionarlo:
-  labwc-terminal --run less -R ~/.config/labwc/menu.xml
-
-"Ricarica menu e desktop" (Super + Shift + R) rilegge il menu,
-riapplica le decorazioni e riavvia Waybar.
-
-Preferenze della scrivania:
-  tasto destro > "TOOL reverseloop" > "Preferenze della scrivania Labwc"
-  • tema (blu / rosso / verde), icone e sfondo
-  • tastiera it / us / it,us
-  • desktop 1–4
-  • collegamenti a ZRAM, aggiornamenti, app e aiuto
-
-Desktop 1–4:
-  • indicatori in Waybar: [1] 2 3 4; click per selezionare
-  • Super + 1..4
-  • rotellina sul desktop
-  • menu TOOL reverseloop > Desktop 1–4
-
-
-4. TEMI E SFONDI
+4. TEMA NITROGEN
 ----------------
-Tre temi completi, ognuno con sfondo coordinato e firma discreta
-"reverseloop-dev" in basso a destra:
+Tema IceWM: Nitrogen 1.8 (GPL-2, jcsl/Marcus Moeller).
+Config: ~/.icewm/theme, ~/.icewm/preferences.
+Sfondi e icone seguono la palette scelta:
+  Nordic Cobalt, Muted Crimson, Sage Emerald.
+Cambio: menu > Cambia tema, oppure icewm-theme-switcher.
 
-  1. Nordic Cobalt ....... blu profondo / ardesia (#1e293b, #3b82f6)
-  2. Muted Crimson ....... rosso tenue / bordeaux (#261c1e, #c0565b)
-  3. Sage Emerald ........ verde salvia / petrolio (#1b2624, #4d9375)
-
-Cambio tema:
-  tasto destro > "TOOL reverseloop" > "Cambia tema"
-  oppure Super + Shift + T
-  oppure: labwc-theme-switcher nordic-cobalt
-
-Il cambio e' immediato: bordi finestre, menu, Waybar, Fuzzel, Mako,
-wlogout, icone e sfondo vengono aggiornati senza riavviare la sessione.
-
-Ogni tema ha icone SVG coordinate (labwc-q4os): terminale, cartelle, browser,
- impostazioni, audio, rete, batteria, sessione, screenshot e categorie.
-Il symlink ~/.local/share/icons/labwc-q4os punta al set del tema attivo.
-
-Sfondi: ~/.local/share/labwc-q4os/wallpapers/
-Per rigenerarli: menu > TOOL reverseloop > Cambia tema > "Genera di nuovo
-gli sfondi" oppure il comando labwc-generate-wallpapers.
-
-
-5. FILE DI CONFIGURAZIONE
--------------------------
-Labwc:
-  ~/.config/labwc/rc.xml ............ scorciatoie, mouse, desktop, temi
-  ~/.config/labwc/menu.xml .......... menu generato (non modificare)
-  ~/.config/labwc/favorites.tsv ..... app preferite del menu
-  ~/.config/labwc/autostart ......... avvio sessione
-  ~/.config/labwc/environment ....... variabili d'ambiente Wayland
-  ~/.config/labwc/themerc-override .. colori decorazioni (dal tema)
-  ~/.config/labwc/theme ............. tema attivo
-
-Waybar:
-  ~/.config/waybar/config.jsonc ..... moduli della barra
-  ~/.config/waybar/style.css ........ aspetto della barra
-
-Fuzzel:
-  ~/.config/fuzzel/fuzzel.ini ....... launcher
-
-Notifiche:
-  ~/.config/mako/config ............. notifiche
-
-Sessione:
-  ~/.config/wlogout/layout .......... menu wlogout (opzionale)
-  ~/.config/wlogout/style.css ....... stile wlogout (opzionale)
-
-Esempi pratici:
-  labwc-terminal --run nano ~/.config/labwc/rc.xml
-  xmllint --noout ~/.config/labwc/rc.xml   # verifica sintassi XML
-  labwc --reconfigure                      # applica rc.xml e themerc-override
-
-  labwc-terminal --run nano ~/.config/waybar/style.css
-  pkill waybar && waybar -c ~/.config/waybar/config.jsonc \
-                           -s ~/.config/waybar/style.css &
-  # oppure, piu' comodo: Super + Shift + R
-
-  labwc-terminal --run nano ~/.config/fuzzel/fuzzel.ini   # vale dalla prossima apertura
-
-  labwc-terminal --run nano ~/.config/mako/config
-  makoctl reload
-
-  labwc-terminal --run nano ~/.config/labwc/autostart     # vale dal prossimo login
-  labwc-terminal --run nano ~/.config/labwc/environment   # vale dal prossimo login
-
-Aggiungere una scorciatoia personalizzata in rc.xml:
-  <keybind key="W-b">
-    <action name="Execute" command="firefox" />
-  </keybind>
-Poi: labwc --reconfigure
-
-
-6. WAYBAR
+5. SFONDO
 ---------
-Moduli attivi: launcher, taskbar, orologio/calendario,
-area notifiche, audio, rete, batteria, CPU, RAM, pulsante sessione.
+feh --no-fehbg --bg-fill ~/.local/share/icewm-q4os/wallpapers/<tema>.png
+Lo fa automaticamente ~/.icewm/startup.
 
-  • Cambio desktop: Super + 1..4 oppure rotellina sul desktop
-  • Click su icona menu .............. apre Fuzzel
-  • Click destro su icona menu ....... App nel menu Labwc
-  • Click su orologio ......... calendario
-  • Click su audio ............ pavucontrol
-  • Click su rete ............. nm-connection-editor
-  • Click su batteria ......... dettagli batteria
-  • Click su icona sessione .............. menu sessione (power-menu)
-  • Click destro su icona sessione ....... blocca schermo
+6. AUDIO
+--------
+Tasti volume: icewm-audio-key up|down|mute
+Mixer: pavucontrol o alsamixer.
+Se non senti nulla: verifica con:
+  pactl info
+  amixer sset Master 50%
 
-Il menu sessione offre: blocca, esci, sospendi, riavvia, spegni.
+7. ZRAM / RAM
+-------------
+Pannello: icewm-zram
+Stato: zramctl; free -h; cat /proc/swaps
+Su 254 MB attiva zram e chiudi i programmi pesanti.
+Non usare browser moderni su 254 MB.
 
-Se Waybar non parte:
-  cat ~/.local/state/labwc-q4os/session.log
-  waybar -c ~/.config/waybar/config.jsonc -s ~/.config/waybar/style.css
-  jq . ~/.config/waybar/config.jsonc   # verifica JSON
+8. DIAGNOSTICA
+--------------
+icewm-doctor              controlla configurazione e sessione
+icewm-doctor --fix        ripara file utente mancanti
+icewm-doctor --fix-system ripara la sessione X11 (sudo)
 
+Log: ~/.local/state/icewm-q4os/session.log
+Backup: ~/.local/share/icewm-q4os/backups/
 
-7. SCREENSHOT E APPUNTI
------------------------
-  Stampa / Super+Shift+S .... area selezionata (grim + slurp)
-  Super+Stampa .............. schermo intero
-  Salvataggio ............... ~/Pictures/Screenshots
-  Copia negli appunti ...... automatica (wl-copy)
+9. PROBLEMI COMUNI
+------------------
+- IceWM non compare al login: usa startx da console e controlla
+  /usr/share/xsessions/icewm-q4os.desktop.
+- Schermo nero: controlla Xorg e il driver video; da console
+  startx /usr/local/libexec/icewm-q4os/icewm-session.
+- Menu vuoto: icewm-reload oppure icewm-doctor --fix.
+- Tema non applicato: verifica ~/.icewm/themes/Nitrogen e
+  ~/.icewm/theme; poi icewm --restart.
+- Audio assente: verifica ALSA/PulseAudio e i tasti in ~/.icewm/keys.
+- Macchina lentissima: chiudi app, attiva zram, considera più RAM.
 
-Cronologia appunti (se cliphist e' installato):
-  cliphist list
-  cliphist list | fuzzel --dmenu
-  cliphist decode ID | wl-copy
-
-
-8. SESSIONE E LOG
------------------
-Scegli "Labwc" dal menu del display manager (SDDM/TDM) al login.
-La sessione Q4OS precedente (Trinity/Plasma) resta disponibile.
-Trinity = interfaccia classica stile Windows, familiare; labwc = Wayland
-minimale, massima reattivita' e poche distrazioni.
-Se TDM non elenca Labwc (TDM non supporta Wayland), installa SDDM:
-  sudo apt install sddm
-Il login SDDM di labwc-q4os offre tre schermate con layout diversi:
-  • Aurora Card  (blu)    card centrale con aurora animata
-  • Split Studio (rosso)  pannello laterale con orologio grande
-  • Bottom Dock  (verde)  barra di accesso in basso
-Tutte mostrano utente, sessione TDM/Labwc preselezionata, tastiera IT e
-pulsanti di spegnimento.
-Cambio login:
-  tasto destro > TOOL reverseloop > Schermata di login
-  oppure: labwc-login-theme
-Nelle Preferenze lo switch "Login con gli stessi colori dello sfondo" fa
-seguire al login il tema del desktop (blu, rosso o verde).
-oppure avvia da TTY: dbus-run-session labwc
-
-
-TASTIERA ITALIANA
------------------
-labwc legge il layout da ~/.config/labwc/environment:
-  XKB_DEFAULT_LAYOUT=it
-  # XKB_DEFAULT_OPTIONS=grp:alt_shift_toggle   (solo per it,us)
-
-Dopo la modifica:
-  labwc --reconfigure
-  # oppure Super + Shift + R
-
-Layout del login/console (TDM, SDDM, TTY):
-  sudo localectl set-keyboard-layout it
-  # oppure
-  sudo dpkg-reconfigure keyboard-configuration
-
-L'installer rileva la lingua: con locale italiano imposta it; accetta anche
---keyboard it,us per avere italiano + inglese con Alt+Shift.
-
-Log di Waybar, Mako, agenti e sfondo:
-  ~/.local/state/labwc-q4os/session.log
-
-Backup delle configurazioni precedenti:
-  ~/.local/share/labwc-q4os/backups/
-
-Riavvia la sessione grafica:
-  labwc --exit        (dal menu sessione oppure da terminale)
-
-Ricarica senza uscire:
-  Super + Shift + R
-
-
-9. CONTROLLI DI SISTEMA — ZRAM E AGGIORNAMENTI
----------------------------
-zram comprime la RAM e la usa come swap veloce. Si gestisce dal menu:
-  tasto destro > "TOOL reverseloop" > "ZRAM — memoria compressa"
-
-La finestra mostra in tempo reale:
-  • stato attivo / non attivo e avvio automatico;
-  • barra della RAM di sistema;
-  • barra dello swap su zram;
-  • rapporto di compressione e RAM occupata da zram;
-  • grafico dell'occupazione negli ultimi 3 minuti;
-  • algoritmo, dimensione, servizio e vm.swappiness.
-
-Pulsanti:
-  • "Attiva zram" ....... avvia e abilita zramswap all'avvio (pkexec)
-  • "Disattiva zram" .... ferma e disabilita zramswap (pkexec)
-  • "Aggiorna" .......... forza la lettura dei dati
-  • "Chiudi"
-
-Da terminale:
-  labwc-zram --status
-  labwc-zram --enable
-  labwc-zram --disable
-
-Configurazione: /etc/default/zramswap (ALGO=zstd, PERCENT=50).
-Con zram attivo e' consigliato vm.swappiness=100; senza zram vm.swappiness=10.
-Lo script di installazione imposta questi valori se accetti l'ottimizzazione.
-
-AGGIORNAMENTI SCRIPT (pannello separato da ZRAM):
-  tasto destro > "TOOL reverseloop" > "Controlli aggiornamenti script labwc-q4os"
-  • l'utente normale puo' disattivare subito il controllo
-  • per riattivarlo serve la password di root (pkexec)
-  • intervallo predefinito 6 ore, modificabile da 1 a 24 ore
-  • "Controlla ora" confronta la versione locale con GitHub
-  • "Aggiorna ora" controlla prima la versione: se e' uguale avvisa che e'
-    gia' installata; se e' nuova chiede copia comando o apertura nel terminale
-    (dove l'installer rifa' le domande)
-  • "Copia comando" copia il bootstrap negli appunti
-  • se online c'e' una versione nuova compare un popup che si chiude
-    dopo 15 secondi con tre pulsanti:
-      - "Chiudi" chiude senza aggiornare
-      - "Copia stringa shell" copia il comando di aggiornamento
-      - "Apri app per aggiornare" apre il pannello con la GUI pronta
-  • il controllo attende la rete e non installa nulla da solo
-
-Da terminale:
-  labwc-update-check --status
-  labwc-update-check --once
-  labwc-update-check --enable    # chiede password root
-  labwc-update-check --disable   # disattivazione utente, senza password
-  labwc-update-check --set-interval 21600
-
-TOUCHSCREEN (solo se attivato durante l'installazione):
-  • swipe dal bordo inferiore verso l'alto: mostra/nasconde la tastiera wvkbd
-  • per i gesti l'utente deve essere nel gruppo input (serve un nuovo login)
-  • scaling applicazioni Qt a 1.25; font e pulsanti delle finestre piu' grandi
-
-SHELL DESKTOP (scelta in installazione con --shell):
-  • Waybar + Fuzzel (default): componenti separati, leggerissimi su CPU/RAM/GPU;
-    Super+D, Super+Spazio e Alt+F2 aprono Fuzzel
-  • Noctalia v5: shell unica (barra, launcher, notifiche, centro di controllo,
-    sfondo, lock) nativa OpenGL ES, piu' moderna ma piu' pesante su RAM/GPU;
-    installata dal repository APT di terze parti pkg.noctalia.dev (Debian/Q4OS
-    amd64/arm64). I tasti launcher aprono Noctalia; Waybar/Mako/Fuzzel
-    vengono rimossi. swaybg resta solo come sfondo immediato al login e viene
-    fermato quando Noctalia applica il suo. La galleria wallpaper punta a
-    ~/.local/share/labwc-q4os/wallpapers; i download community all'avvio sono
-    disattivati (offline_mode) per un login rapido. Senza adattatore Bluetooth
-    il servizio bluetooth viene mascherato per evitare 25 s di attesa D-Bus.
-    In caso di errore si torna a Waybar+Fuzzel e vengono reinstallati.
-  • Scegliendo Waybar+Fuzzel viene rimosso il pacchetto noctalia.
-    La sessione avvia una sola shell; un watchdog avvia barra e sfondo se
-    l'autostart non parte.
-  Per cambiare: riesegui l'installer con --shell waybar oppure --shell noctalia.
-
-BLUETOOTH:
-  • spento di default; la scelta dell'utente resta anche al riavvio:
-    salvata in /var/lib/labwc-q4os/bluetooth e riapplicata da una regola udev
-    quando l'adattatore compare (systemd-rfkill resta come rete di sicurezza)
-  • accendi/spegni: TOOL reverseloop > Sistema e diagnostica > Bluetooth,
-    oppure labwc-bluetooth on|off|status|toggle
-
-MENU DI AVVIO (GRUB):
-  • domanda in installazione, default No: solo se rispondi si' il timeout
-    diventa 1 secondo (backup di /etc/default/grub, poi update-grub)
-  • flag: --grub-1s / --no-grub-1s
-
-CAGE (kiosk) E BATTERIA:  • le app in Cage passano da labwc-cage-app; il HUD batteria e' visibile
-    all'avvio in basso a sinistra, con la combinazione accanto
-  • clic sul riquadro: si ritrae a sinistra e resta una linguetta; clic sulla
-    linguetta lo riapre (animazione fluida)
-  • Ctrl+Alt+B (B = batteria) nasconde/mostra il HUD; dove Alt+lettera apre i
-    menu (Firefox) vale Ctrl+Shift+.; Ctrl+. resta alias
-  • addon batteria per Firefox/Chromium: HUD nella pagina e nella nuova scheda
-    con percentuale, stato e durata stimata (native host legge
-    /sys/class/power_supply); se lo chiudi resta chiuso anche sulle altre pagine
-  • se l'addon e' attivo sostituisce il HUD iniettato, stessi clic e tasti
-  • HUD iniettato via DevTools locale (Chromium/Chrome/Brave/Edge/Vivaldi/Opera,
-    FreeTube) o via WebDriver BiDi (Firefox)
-  • Cage mostra un solo client e non ha layer-shell: il HUD sta dentro l'app
-
-TRASPARENZA — FREETUBE (TERZE PARTI):
-  • FreeTube è software libero/open source di terze parti, NON un prodotto
-    Google/YouTube e non è affiliato a Google/YouTube
-  • non è un prodotto di reverseloop-dev o labwc-q4os: lo installiamo soltanto
-  • sito ufficiale: https://freetubeapp.io/
-    codice: https://github.com/FreeTubeApp/FreeTube
-  • non controlliamo il suo codice e non diamo garanzie sul suo funzionamento
-
-LOGIN (SDDM):
-  • un logo reverseloop-dev grande e centrato nei tre temi, con 2 cm di margine
-    a sinistra e a destra, tinto con il colore del tema e molto trasparente
-  • generate-login-logo.py crea logo-pattern.png (1 logo) in ogni tema login (Pillow)
-
-LOOKSWITCHER PER TRINITY (solo Trinity):
-  • se Trinity e' installato, l'installer chiede se aggiungere LookSwitcher,
-    il selettore di temi del desktop Q4OS Trinity
-  • riguarda SOLO la sessione Trinity: labwc e i suoi tre temi non cambiano
-  • flag: --lookswitcher / --no-lookswitcher; saltato con --skip-apt
-
-10. DIAGNOSTICA E RIPARAZIONE
------------------------------
-  labwc-doctor              controlla desktop e configurazione
-  labwc-doctor --fix        ripara i file utente mancanti
-  labwc-doctor --fix-system ripara anche la sessione Wayland (sudo)
-
-Controlla: comandi, XML/JSON, tema, sfondo, menu, Waybar, Fuzzel,
-Mako, helper, sessione nel display manager, XWayland, portali,
-processi attivi, zram, swappiness e log recente.
-Dal menu: "TOOL reverseloop" > "Diagnostica e ripara desktop".
-
-11. INFORMAZIONI DI SISTEMA
----------------------------
-Doppio clic sinistro sul desktop, oppure:
-  labwc-sysinfo
-  labwc-help
-
-Mostra:
-  • versione dello script e data di installazione/aggiornamento;
-  • link al repository;
-  • sistema operativo, kernel, architettura, display manager;
-  • sessione Wayland, tema attivo, uptime, zram, swappiness;
-  • versioni di labwc, Waybar, Fuzzel, Mako, il terminale scelto (foot o Terminator) e gli altri componenti;
-  • stato dei processi labwc/Waybar/Mako/swaybg;
-  • ultimi errori dal log di sessione.
-
-12. PROBLEMI COMUNI
--------------------
-  • Il pulsante sessione di Waybar non fa nulla: deve aprire
-    labwc-power-menu; verifica che lxpolkit sia attivo.
-  • Non riesco ad aggiungere/rimuovere un'app: usa "App nel menu Labwc"
-    (pulsante destro sulla riga) oppure "Gestisci app e preferite".
-  • Il menu non cambia: usa "Ricarica menu e desktop" oppure
-    labwc --reconfigure.
-  • Waybar non appare: controlla il log e il JSON; poi Super+Shift+R.
-  • Un'app non compare nel menu: verifica che il suo .desktop abbia
-    Exec valido e che il programma sia installato.
-  • Tema sbagliato dopo il login: il file ~/.config/labwc/theme deve
-    contenere solo nordic-cobalt, muted-crimson o sage-emerald.
-  • Schermo nero dopo il login Wayland: verifica i driver Mesa e
-    riprova con un'altra sessione dal display manager.
-  • Se barra e sfondo non compaiono, usa "Ricarica menu e desktop"
-    (Super+Shift+R). La vecchia ricarica automatica con popup è stata
-    rimossa. Log: ~/.local/state/labwc-q4os/session.log
-  • Login Plasma/Breeze e labwc senza barra o con menu minimo: l'installer
-    scrive /etc/sddm.conf.d/zz-labwc-q4os.conf e usa il wrapper
-    /usr/local/libexec/labwc-q4os/labwc-session, che ripara la configurazione.
-    Log: ~/.local/state/labwc-q4os/session.log
-    Dopo l'installazione: sudo systemctl restart sddm
+10. AVVIO DA USB SU PC VECCHI
+----------------------------
+Plop Boot Manager: https://www.plop.at/en/bootmanager/download.html
+Non è incluso nel progetto. Serve solo per avviare la USB su BIOS
+senza supporto USB.
 
 ---------------------------------------
-labwc-q4os — reverseloop-dev
-Guida generata automaticamente. Buon lavoro!
+icewm-q4os — reverseloop-dev

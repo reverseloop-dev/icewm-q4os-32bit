@@ -9,7 +9,7 @@ deterministico (seed fisso per tema): due esecuzioni producono lo stesso logo.
 
 Uso:
   generate-login-logo.py --themes-dir configs/sddm/themes
-  generate-login-logo.py --themes-dir /usr/share/labwc-q4os/login-themes \
+  generate-login-logo.py --themes-dir /usr/share/icewm-q4os/login-themes \
       --logo configs/logo/rl-dev.png --width 1920 --height 1080
 """
 
@@ -43,7 +43,7 @@ def find_logo(explicit: str | None) -> str | None:
     here = os.path.dirname(os.path.abspath(__file__))
     candidates = [
         explicit or "",
-        os.environ.get("LABWC_Q4OS_LOGO", ""),
+        os.environ.get("ICEWM_Q4OS_LOGO", ""),
         os.path.join(os.path.dirname(here), "logo", "rl-dev.png"),
         os.path.join(os.path.dirname(here), "configs", "logo", "rl-dev.png"),
         os.path.join(here, "rl-dev.png"),
@@ -127,7 +127,7 @@ def build_pattern(
     alpha = 0.08 + rng.random() * 0.07
     logo = tinted_logo(mask, tint, logo_w, alpha)
     canvas.alpha_composite(logo, (x, y))
-    if os.environ.get("LABWC_Q4OS_LOGIN_DEBUG") == "1":
+    if os.environ.get("ICEWM_Q4OS_LOGIN_DEBUG") == "1":
         print(f"pattern {theme}: 1 logo -> ({x}, {y}, {logo_w}, {logo_h})", file=sys.stderr)
     return canvas
 

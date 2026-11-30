@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# =============================================================================
+#  icewm-help - guida, scorciatoie, informazioni di sistema e versioni
+# =============================================================================
+set -euo pipefail
+
+HELP="${1:-${XDG_CONFIG_HOME:-$HOME/.config}/icewm/help.txt}"
+SHARE="${ICEWM_Q4OS_SHARE:-${XDG_DATA_HOME:-$HOME/.local/share}/icewm-q4os}"
+SYSINFO="$HOME/.local/bin/icewm-sysinfo"
+[ -x "$SYSINFO" ] || SYSINFO="$SHARE/scripts/icewm-sysinfo"
+VIEW="$(mktemp)"
+trap 'rm -f "$VIEW"' EXIT
+
+if [ -r "$HELP" ]; then
+    if [ -x "$SYSINFO" ]; then
+        "$SYSINFO" > "$VIEW" 2>/dev/null || true
+        printf '\n\n' >> "$VIEW"
+    fi
+    cat "$HELP" >> "$VIEW"
+else
+    printf 'File di aiuto non trovato: %s\n' "$HELP" >&2
+    exit 1
+fi
+
+if [ -n "${WAYLAND_DISPLAY:-}" ] && command -v zenity >/dev/null 2>&1; then
+    if zenity --text-info \
+        --title="IceWM — Aiuto, scorciatoie e sistema" \
+        --filename="$VIEW" \
+        --width=1000 --height=760 \
+        --font="monospace 10" 2>/dev/null; then
+        exit 0
+    else
+        zenity_status=$?
+        # Zenity chiude con 1 quando l'utente annulla: non aprire un secondo viewer.
+        if [ "$zenity_status" -eq 1 ]; then
+            exit 0
+        fi
+    fi
+fi
+
+if [ -n "${WAYLAND_DISPLAY:-}" ] && [ -x "$HOME/.local/bin/icewm-terminal" ]; then
+    if command -v less >/dev/null 2>&1; then
+        exec "$HOME/.local/bin/icewm-terminal" --run less -R "$VIEW"
+    fi
+    # shellcheck disable=SC2016
+    exec "$HOME/.local/bin/icewm-terminal" --run sh -c \
+        'cat "$1"; printf "\nPremi Invio per chiudere..."; read -r _' sh "$VIEW"
+fi
+
+if [ -n "${DISPLAY:-}" ] && command -v xterm >/dev/null 2>&1; then
+    exec xterm -T "IceWM — Aiuto e sistema" -e less -R "$VIEW"
+fi
+
+cat "$VIEW"

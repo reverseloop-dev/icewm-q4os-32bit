@@ -1,7 +1,7 @@
 // =============================================================================
-//  SDDM theme "Labwc Q4OS — Aurora Card" (nordic-cobalt)
+//  SDDM theme "IceWM Q4OS — Aurora Card" (nordic-cobalt)
 //  Card centrale in vetro, aurora animata, griglia di punti.
-//  Progetto: https://github.com/reverseloop-dev/labwc-q4os
+//  Progetto: https://github.com/reverseloop-dev/icewm-q4os-32bit
 // =============================================================================
 import QtQuick 2.15
 import QtQuick.Controls 2.15
@@ -245,7 +245,7 @@ Rectangle {
                 Layout.alignment: Qt.AlignHCenter
             }
             Text {
-                text: "Accedi alla sessione Labwc"
+                text: "Accedi alla sessione IceWM"
                 color: muted
                 font.family: "Inter"
                 font.pixelSize: 13 * s
@@ -537,7 +537,7 @@ Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 8 * s
-        text: "labwc-q4os · login moderno"
+        text: "icewm-q4os · login moderno"
         color: Qt.rgba(muted.r, muted.g, muted.b, 0.4)
         font.family: "Inter"
         font.pixelSize: 10 * s
@@ -582,10 +582,10 @@ Rectangle {
             userCombo.currentIndex = userModel.lastIndex >= 0 ? userModel.lastIndex : 0
         }
         if (sessionCombo.count > 0) {
-            // Preferisce la sessione Labwc; lastIndex è solo il ripiego
+            // Preferisce la sessione IceWM; lastIndex è solo il ripiego
             var target = sessionModel.lastIndex >= 0 ? sessionModel.lastIndex : 0
             for (var i = 0; i < sessionCombo.count; i++) {
-                if (sessionCombo.textAt(i).toLowerCase().indexOf("labwc") !== -1) {
+                if (sessionCombo.textAt(i).toLowerCase().indexOf("icewm") !== -1) {
                     target = i
                     break
                 }

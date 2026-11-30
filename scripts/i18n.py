@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-i18n - traduzione minima delle app GTK di labwc-q4os.
+i18n - traduzione minima delle app GTK di icewm-q4os.
 
 Italiano di default; inglese se la lingua del sistema inizia con "en".
 Il catalogo e' un JSON {"Testo italiano": "English text"} cercato in:
   * scripts/i18n-en.json (accanto a questo file);
-  * $XDG_DATA_HOME/labwc-q4os/i18n/en.json.
-LABWC_Q4OS_LANG=it|en forza la lingua.
+  * $XDG_DATA_HOME/icewm-q4os/i18n/en.json.
+ICEWM_Q4OS_LANG=it|en forza la lingua.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ _CATALOG: dict[str, str] | None = None
 
 
 def language() -> str:
-    forced = os.environ.get("LABWC_Q4OS_LANG", "").strip().lower()
+    forced = os.environ.get("ICEWM_Q4OS_LANG", "").strip().lower()
     if forced in ("it", "en"):
         return forced
     for key in ("LANGUAGE", "LC_ALL", "LANG"):
@@ -35,10 +35,10 @@ def _catalog_paths() -> list[Path]:
         os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")
     )
     paths = [Path(__file__).resolve().parent / "i18n-en.json"]
-    share = os.environ.get("LABWC_Q4OS_SHARE")
+    share = os.environ.get("ICEWM_Q4OS_SHARE")
     if share:
         paths.append(Path(share) / "i18n/en.json")
-    paths.append(data / "labwc-q4os/i18n/en.json")
+    paths.append(data / "icewm-q4os/i18n/en.json")
     return paths
 
 

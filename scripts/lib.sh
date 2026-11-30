@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  labwc-q4os - libreria comune (log, colori, prompt, helper)
-#  Parte del progetto https://github.com/reverseloop-dev/labwc-q4os
+#  icewm-q4os - libreria comune (log, colori, prompt, helper)
+#  Parte del progetto https://github.com/reverseloop-dev/icewm-q4os-32bit
 # =============================================================================
 
 # Evita doppio sourcing
 # shellcheck disable=SC2317
-if [ "${LABWC_Q4OS_LIB_LOADED:-0}" = "1" ]; then
+if [ "${ICEWM_Q4OS_LIB_LOADED:-0}" = "1" ]; then
     return 0 2>/dev/null || exit 0
 fi
-LABWC_Q4OS_LIB_LOADED=1
+ICEWM_Q4OS_LIB_LOADED=1
 
 # Colori solo se il terminale li supporta
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
@@ -28,7 +28,7 @@ else
     C_BLUE='' C_CYAN=''
 fi
 
-log()  { printf '%s[labwc-q4os]%s %s\n' "$C_CYAN" "$C_RESET" "$*"; }
+log()  { printf '%s[icewm-q4os]%s %s\n' "$C_CYAN" "$C_RESET" "$*"; }
 ok()   { printf '%s[  OK  ]%s %s\n' "$C_GREEN" "$C_RESET" "$*"; }
 info() { printf '%s[ info ]%s %s\n' "$C_BLUE" "$C_RESET" "$*"; }
 warn() { printf '%s[ warn ]%s %s\n' "$C_YELLOW" "$C_RESET" "$*" >&2; }
@@ -38,14 +38,14 @@ die()  { err "$*"; exit 1; }
 err_trap() {
     local line="${1:-?}"
     err "Comando fallito (riga ${line}). Installazione interrotta."
-    err "Nessuna configurazione preesistente e' stata cancellata: i backup sono in ${BACKUP_DIR:-~/.local/share/labwc-q4os/backups}."
+    err "Nessuna configurazione preesistente e' stata cancellata: i backup sono in ${BACKUP_DIR:-~/.local/share/icewm-q4os/backups}."
     exit 1
 }
 
 # Lingua: italiano di default; inglese se il PC usa una locale en_*.
-labwc_lang() {
-    case "${LABWC_Q4OS_LANG:-}" in
-        it|en) printf '%s\n' "$LABWC_Q4OS_LANG"; return 0 ;;
+icewm_lang() {
+    case "${ICEWM_Q4OS_LANG:-}" in
+        it|en) printf '%s\n' "$ICEWM_Q4OS_LANG"; return 0 ;;
     esac
     local value
     for value in "${LANGUAGE:-}" "${LC_ALL:-}" "${LANG:-}"; do
@@ -56,13 +56,13 @@ labwc_lang() {
     printf 'it\n'
 }
 
-LABWC_LANG="$(labwc_lang)"
-export LABWC_Q4OS_LANG="$LABWC_LANG"
+LABWC_LANG="$(icewm_lang)"
+export ICEWM_Q4OS_LANG="$LABWC_LANG"
 declare -gA LABWC_I18N_EN=()
 
-labwc_i18n_load() {
+icewm_i18n_load() {
     [ "$LABWC_LANG" = "en" ] || return 0
-    local file="${LABWC_Q4OS_I18N:-$(dirname "${BASH_SOURCE[0]}")/i18n-en.txt}"
+    local file="${ICEWM_Q4OS_I18N:-$(dirname "${BASH_SOURCE[0]}")/i18n-en.txt}"
     [ -r "$file" ] || return 0
     local it en
     while IFS='|' read -r it en; do
@@ -79,7 +79,7 @@ t() {
     printf '%s' "${value:-$text}"
 }
 
-labwc_i18n_load
+icewm_i18n_load
 
 # Prompt si/no. Primo argomento: domanda. Secondo: default (yes/no).
 ask_yes_no() {

@@ -1,7 +1,7 @@
 // =============================================================================
-//  SDDM theme "Labwc Q4OS — Bottom Dock" (sage-emerald)
+//  SDDM theme "IceWM Q4OS — Bottom Dock" (sage-emerald)
 //  Alto libero con brand e orologio, login in un dock orizzontale in basso.
-//  Progetto: https://github.com/reverseloop-dev/labwc-q4os
+//  Progetto: https://github.com/reverseloop-dev/icewm-q4os-32bit
 // =============================================================================
 import QtQuick 2.15
 import QtQuick.Controls 2.15
@@ -491,10 +491,10 @@ Rectangle {
             userCombo.currentIndex = userModel.lastIndex >= 0 ? userModel.lastIndex : 0
         }
         if (sessionCombo.count > 0) {
-            // Preferisce la sessione Labwc; lastIndex è solo il ripiego
+            // Preferisce la sessione IceWM; lastIndex è solo il ripiego
             var target = sessionModel.lastIndex >= 0 ? sessionModel.lastIndex : 0
             for (var i = 0; i < sessionCombo.count; i++) {
-                if (sessionCombo.textAt(i).toLowerCase().indexOf("labwc") !== -1) {
+                if (sessionCombo.textAt(i).toLowerCase().indexOf("icewm") !== -1) {
                     target = i
                     break
                 }

@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """
-render-menu.py - genera e gestisce il menu contestuale di labwc.
+render-menu.py - genera e gestisce il menu contestuale di icewm.
 
 Sottocomandi:
-    --render                 rigenera ~/.config/labwc/menu.xml
+    --render                 rigenera ~/.config/icewm/menu.xml
     --list-available         elenca le app installate (TSV: id, nome, commento)
     --list-favorites         elenca le app preferite (TSV: indice, nome, id)
     --add ID                 aggiunge un'app preferita
     --remove INDICE          rimuove un'app preferita (indice 1-based)
     --path                   stampa il percorso del menu generato
 
-Le preferite sono salvate in ~/.config/labwc/favorites.tsv (id, nome, comando):
+Le preferite sono salvate in ~/.config/icewm/favorites.tsv (id, nome, comando):
 sopravvivono agli aggiornamenti e alla rigenerazione del menu.
 """
 
@@ -40,19 +40,19 @@ CONFIG_HOME = Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config"))
 
 def shell_mode() -> str:
     try:
-        value = (CONFIG_HOME / "labwc/shell").read_text(encoding="utf-8").strip()
+        value = (CONFIG_HOME / "icewm/shell").read_text(encoding="utf-8").strip()
     except OSError:
         return "waybar"
     return value if value in ("waybar", "noctalia") else "waybar"
-LABWC_DIR = CONFIG_HOME / "labwc"
-MENU_FILE = LABWC_DIR / "menu.xml"
+LABWC_DIR = CONFIG_HOME / "icewm"
+MENU_FILE = LABWC_DIR / "menu"
 FAVORITES_FILE = LABWC_DIR / "favorites.tsv"
 PLACEMENTS_FILE = LABWC_DIR / "placements.tsv"
 HELPER_DIR = HOME / ".local" / "bin"
 
 
 def helper(name: str, args: str = "") -> str:
-    """Percorso assoluto degli helper: labwc non eredita ~/.local/bin nel PATH."""
+    """Percorso assoluto degli helper: icewm non eredita ~/.local/bin nel PATH."""
     command = shlex.quote(str(HELPER_DIR / name))
     return f"{command} {args}".strip()
 
@@ -179,31 +179,31 @@ CATEGORY_ORDER = [
 ]
 
 # App create dall'utente: stanno in $XDG_DATA_HOME/applications ma non sono
-# voci del progetto (labwc-*.desktop) ne' scorciatoie *-cage generate da
+# voci del progetto (icewm-*.desktop) ne' scorciatoie *-cage generate da
 # install.sh. Finiscono in TOOL reverseloop, raggruppate per categoria.
 USER_APPS_DIR = Path(
     os.environ.get("XDG_DATA_HOME", HOME / ".local/share")
 ) / "applications"
-PROJECT_DESKTOP_PREFIXES = ("labwc-",)
+PROJECT_DESKTOP_PREFIXES = ("icewm-",)
 PROJECT_DESKTOP_SUFFIXES = ("-cage",)
 
 # Voci .desktop del progetto che duplicano una voce gia' presente in
 # TOOL reverseloop: non vanno elencate anche nelle categorie.
 PROJECT_TOOL_DUPLICATES = {
-    "labwc-help",
-    "labwc-menu-editor",
-    "labwc-theme-switcher",
-    "labwc-preferences",
-    "labwc-screen-scaler",
-    "labwc-app-manager",
-    "labwc-update-gui",
-    "labwc-zram",
-    "labwc-doctor",
-    "labwc-sysinfo",
+    "icewm-help",
+    "icewm-menu-editor",
+    "icewm-theme-switcher",
+    "icewm-preferences",
+    "icewm-screen-scaler",
+    "icewm-app-manager",
+    "icewm-update-gui",
+    "icewm-zram",
+    "icewm-doctor",
+    "icewm-sysinfo",
 }
 
 # Sottocategorie per il menu Impostazioni: evita un elenco lunghissimo
-# (labwc non ha lo scroll nei menu).
+# (icewm non ha lo scroll nei menu).
 SETTINGS_GROUPS = [
     ("Aspetto e desktop", (
         "tema", "theme", "icon", "cursore", "cursor", "sfondo", "background",
@@ -234,7 +234,7 @@ def settings_subgroup(name: str, desktop_id: str) -> str:
             return label
     return "Altre impostazioni"
 
-# Voci di TDE/Trinity che aprirebbero impostazioni estranee a labwc.
+# Voci di TDE/Trinity che aprirebbero impostazioni estranee a icewm.
 EXCLUDED_DESKTOP_IDS = {
     "kcontrol",
     "systemsettings",
@@ -484,7 +484,7 @@ def load_apps(placements: dict[str, str] | None = None) -> list[App]:
             only_show_in = {item.strip() for item in data.get("OnlyShowIn", "").split(";") if item.strip()}
             not_show_in = {item.strip() for item in data.get("NotShowIn", "").split(";") if item.strip()}
             # Scarta solo le voci riservate a TDE/Trinity: le app GNOME/KDE
-            # funzionano comunque sotto labwc e devono restare nel menu.
+            # funzionano comunque sotto icewm e devono restare nel menu.
             if only_show_in & EXCLUDED_CATEGORIES and "LABWC" not in only_show_in:
                 continue
             if "LABWC" in not_show_in:
@@ -508,7 +508,7 @@ def load_apps(placements: dict[str, str] | None = None) -> list[App]:
 
             if is_true(data.get("Terminal", "")):
                 command = (
-                    f"{helper('labwc-terminal')} --run sh -c "
+                    f"{helper('icewm-terminal')} --run sh -c "
                     f"{shlex.quote(exec_line)}"
                 )
             else:
@@ -522,11 +522,11 @@ def load_apps(placements: dict[str, str] | None = None) -> list[App]:
                     category = candidate
             # Voci create dall'installer (browser, FreeTube, helper): non sono
             # "app dell'utente" anche se vivono in ~/.local/share/applications.
-            # Riconosciute dal marcatore X-Labwc-Q4OS, dal prefisso/suffisso del
+            # Riconosciute dal marcatore X-IceWM-Q4OS, dal prefisso/suffisso del
             # progetto o dalla coppia con la voce (cage) accanto.
             project_owned = (
                 is_project_desktop(desktop_id)
-                or is_true(data.get("X-Labwc-Q4OS", ""))
+                or is_true(data.get("X-IceWM-Q4OS", ""))
                 or (path.parent == USER_APPS_DIR
                     and (path.parent / f"{desktop_id}-cage.desktop").exists())
             )
@@ -549,7 +549,7 @@ def load_apps(placements: dict[str, str] | None = None) -> list[App]:
             # nell'altro (es. "Firefox" / "Firefox ESR" che lanciano lo stesso
             # binario). Voci con nomi diversi restano separate. La firma usa
             # l'Exec originale: per le app Terminal=true il comando nel menu e'
-            # avvolto in labwc-terminal e non identifica il programma.
+            # avvolto in icewm-terminal e non identifica il programma.
             fingerprint = command_fingerprint(exec_line) or exec_line
             sort_name = menu_sort_key(name)
             previous_names = seen_fingerprints.setdefault(fingerprint, [])
@@ -622,7 +622,7 @@ def write_placements(placements: dict[str, str]) -> None:
 
 def write_favorites(favorites: list[tuple[str, str, str]]) -> None:
     LABWC_DIR.mkdir(parents=True, exist_ok=True)
-    lines = ["# id\tnome\tcomando -- gestito da labwc-menu-editor"]
+    lines = ["# id\tnome\tcomando -- gestito da icewm-menu-editor"]
     for desktop_id, label, command in favorites:
         safe_id = desktop_id.replace("\t", " ")
         safe_label = label.replace("\t", " ").replace("\n", " ")
@@ -633,24 +633,20 @@ def write_favorites(favorites: list[tuple[str, str, str]]) -> None:
     os.replace(tmp, FAVORITES_FILE)
 
 
-def x(value: str) -> str:
-    return escape(str(value), {'"': "&quot;", "'": "&apos;"})
+def q(value: str) -> str:
+    """Quoting per il parser menu di IceWM."""
+    return '"' + str(value).replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def item(label: str, command: str) -> str:
-    return (
-        f'    <item label="{x(label)}">\n'
-        f'      <action name="Execute" command="{x(command)}" />\n'
-        f"    </item>\n"
-    )
+def item(label: str, command: str, icon: str = "-") -> str:
+    # Il comando NON va racchiuso tra virgolette: IceWM separa eseguibile e
+    # argomenti come una shell, ma non esegue `sh -c`.
+    return f"prog {q(label)} {icon or '-'} {command}\n"
 
 
 def submenu(menu_id: str, label: str, body: str) -> str:
-    return (
-        f'  <menu id="{x(menu_id)}" label="{x(label)}">\n'
-        f"{body}"
-        f"  </menu>\n"
-    )
+    del menu_id
+    return f"menu {q(label)} {{\n{body}}}\n"
 
 
 def settings_body(apps: list["App"]) -> str:
@@ -671,12 +667,12 @@ def settings_body(apps: list["App"]) -> str:
 
 # Voci fisse del menu radice: se un'app del sistema lancia lo stesso programma
 # non va ripetuta in una categoria.
-PINNED_ROOT_COMMANDS = ("terminator", "labwc-terminal", "pcmanfm", "fuzzel")
+PINNED_ROOT_COMMANDS = ("terminator", "icewm-terminal", "pcmanfm", "dmenu_run")
 
 
 def q4os_software_centre() -> "App | None":
     """Centro software grafico di Q4OS, di solito solo TDE: lo mostriamo
-    comunque in labwc, nella categoria Sistema."""
+    comunque in icewm, nella categoria Sistema."""
     path = Path("/usr/bin/swcentre.exu")
     if not (path.is_file() and os.access(path, os.X_OK)):
         return None
@@ -708,8 +704,6 @@ def build_menu(apps: list[App], favorites: list[tuple[str, str, str]]) -> str:
     user_groups: dict[str, list[App]] = {}
     for app in apps:
         fingerprint = app.fingerprint or command_fingerprint(app.command) or app.command
-        # Una voce per app: le preferite compaiono solo nel loro sottomenu e le
-        # voci fisse (Terminale, File manager, launcher) non si ripetono.
         if (
             app.desktop_id in favorite_ids
             or app.sort_key in favorite_names
@@ -721,44 +715,14 @@ def build_menu(apps: list[App], favorites: list[tuple[str, str, str]]) -> str:
         target = user_groups if app.is_user else groups
         target.setdefault(app.category, []).append(app)
 
-    parts: list[str] = []
-    parts.append('<?xml version="1.0" encoding="UTF-8"?>\n')
-    parts.append("<!-- Generato da render-menu.py - non modificare a mano. -->\n")
-    parts.append("<!-- Per personalizzare: tasto destro > TOOL reverseloop > App nel menu. -->\n")
-    parts.append("<openbox_menu>\n\n")
-
-    # Menu della finestra (tasto destro sul titolo)
-    parts.append('  <menu id="client-menu">\n')
-    parts.append(
-        '    <item label="Riduci a icona"><action name="Iconify" /></item>\n'
-        '    <item label="Massimizza / Ripristina"><action name="ToggleMaximize" /></item>\n'
-        '    <item label="Schermo intero"><action name="ToggleFullscreen" /></item>\n'
-        '    <item label="Sempre in primo piano"><action name="ToggleAlwaysOnTop" /></item>\n'
-        '    <separator />\n'
-        '    <menu id="client-send-to-desktop-menu" label="Sposta nel desktop">\n'
-        '      <item label="Desktop 1"><action name="SendToDesktop" to="1" follow="yes" /></item>\n'
-        '      <item label="Desktop 2"><action name="SendToDesktop" to="2" follow="yes" /></item>\n'
-        '      <item label="Desktop 3"><action name="SendToDesktop" to="3" follow="yes" /></item>\n'
-        '      <item label="Desktop 4"><action name="SendToDesktop" to="4" follow="yes" /></item>\n'
-        '    </menu>\n'
-        '    <item label="Chiudi finestra"><action name="Close" /></item>\n'
-        "  </menu>\n\n"
-    )
-
-    # Menu radice
-    parts.append('  <menu id="root-menu" label="Labwc">\n')
-    parts.append('    <separator label="reverseloop-dev" />\n')
-    parts.append(item("Terminale", helper("labwc-terminal")))
-    parts.append(item("File manager", "pcmanfm"))
-    parts.append(
-        f'    <menu id="minimized-menu" label="RIDOTTO AD ICONA" '
-        f'execute="{x(helper("labwc-minimized") + " --pipe")}" />\n'
-    )
-    if shell_mode() == "noctalia":
-        parts.append(item("Cerca applicazioni (Noctalia)", "noctalia msg panel-toggle launcher"))
-    else:
-        parts.append(item("Cerca applicazioni (Fuzzel)", "fuzzel"))
-    parts.append("    <separator />\n")
+    parts: list[str] = [
+        "# Generato da render-menu.py - non modificare a mano.\n",
+        "# Personalizza: menu > TOOL reverseloop > App nel menu.\n",
+    ]
+    parts.append(item("Terminale", helper("icewm-terminal"), "xterm"))
+    parts.append(item("File manager", "pcmanfm", "folder"))
+    parts.append(item("Cerca applicazioni", "dmenu_run", "system-search"))
+    parts.append("separator\n")
 
     favorites_body = ""
     if favorites:
@@ -766,10 +730,10 @@ def build_menu(apps: list[App], favorites: list[tuple[str, str, str]]) -> str:
             favorites_body += item(label, command)
     else:
         favorites_body += item(
-            "Nessuna preferita: aggiungine una...", helper("labwc-menu-editor", "add")
+            "Nessuna preferita: aggiungine una...", helper("icewm-menu-editor", "add")
         )
     parts.append(submenu("favorites-menu", "★ App preferite", favorites_body))
-    parts.append("    <separator />\n")
+    parts.append("separator\n")
 
     category_groups = [
         (category, groups.get(category, []))
@@ -782,13 +746,12 @@ def build_menu(apps: list[App], favorites: list[tuple[str, str, str]]) -> str:
             body = settings_body(cat_apps)
         else:
             body = "".join(
-                item(app.name, app.command)
+                item(app.name, app.command, app.icon)
                 for app in sorted(cat_apps, key=lambda app: menu_sort_key(app.name))
             )
-        menu_id = "cat-" + re.sub(r"[^a-z0-9]+", "-", category.casefold()).strip("-")
-        parts.append(submenu(menu_id, category, body))
+        parts.append(submenu("cat", category, body))
 
-    parts.append("    <separator />\n")
+    parts.append("separator\n")
 
     def sorted_body(entries: list[tuple[str, str]]) -> str:
         return "".join(
@@ -798,71 +761,64 @@ def build_menu(apps: list[App], favorites: list[tuple[str, str, str]]) -> str:
         )
 
     app_menu_entries: list[tuple[str, str]] = [
-        ("Gestisci app e preferite", item("Gestisci app e preferite", helper("labwc-app-manager"))),
-        ("Editor rapido del menu", item("Editor rapido del menu", helper("labwc-menu-editor"))),
-        ("Ricarica menu e desktop", item("Ricarica menu e desktop", helper("labwc-reload"))),
+        ("Gestisci app e preferite", item("Gestisci app e preferite", helper("icewm-app-manager"))),
+        ("Editor rapido del menu", item("Editor rapido del menu", helper("icewm-menu-editor"))),
+        ("Ricarica menu e desktop", item("Ricarica menu e desktop", helper("icewm-reload"))),
     ]
 
     session_entries: list[tuple[str, str]] = [
-        ("Blocca schermo", item("Blocca schermo", "swaylock -f")),
-        ("Menu sessione (blocca, esci, riavvia, spegni)", item("Menu sessione (blocca, esci, riavvia, spegni)", helper("labwc-power-menu"))),
-        ("Riconfigura labwc", item("Riconfigura labwc", "labwc --reconfigure")),
+        ("Blocca schermo", item("Blocca schermo", f"{helper('icewm-power-menu')} --action lock")),
+        ("Menu sessione", item("Menu sessione", helper("icewm-power-menu"))),
+        ("Ricarica IceWM", item("Ricarica IceWM", helper("icewm-reload"))),
     ]
 
     screen_entries: list[tuple[str, str]] = [
-        ("Scala dimensioni dello schermo", item("Scala dimensioni dello schermo", helper("labwc-screen-scaler"))),
-        ("Cattura schermo (area)", item("Cattura schermo (area)", helper("labwc-screenshot", "region"))),
-        ("Cattura schermo (intero)", item("Cattura schermo (intero)", helper("labwc-screenshot", "full"))),
+        ("Cattura schermo (area)", item("Cattura schermo (area)", helper("icewm-screenshot", "region"))),
+        ("Cattura schermo (intero)", item("Cattura schermo (intero)", helper("icewm-screenshot", "full"))),
     ]
 
     system_entries: list[tuple[str, str]] = [
-        ("Informazioni di sistema", item("Informazioni di sistema", f"{helper('labwc-terminal')} --run {helper('labwc-sysinfo')}")),
-        ("Diagnostica e ripara desktop", item("Diagnostica e ripara desktop", f"{helper('labwc-terminal')} --run {helper('labwc-doctor')} --fix")),
-        ("Controlli aggiornamenti script labwc-q4os", item("Controlli aggiornamenti script labwc-q4os", helper("labwc-update-gui"))),
-        ("ZRAM — memoria compressa", item("ZRAM — memoria compressa", helper("labwc-zram"))),
-        ("Bluetooth: accendi o spegni", item("Bluetooth: accendi o spegni", helper("labwc-bluetooth"))),
+        ("Informazioni di sistema", item("Informazioni di sistema", f"{helper('icewm-terminal')} --run {helper('icewm-sysinfo')}")),
+        ("Diagnostica e ripara desktop", item("Diagnostica e ripara desktop", f"{helper('icewm-terminal')} --run {helper('icewm-doctor')} --fix")),
+        ("Controlli aggiornamenti", item("Controlli aggiornamenti", helper("icewm-update-gui"))),
+        ("ZRAM — memoria compressa", item("ZRAM — memoria compressa", helper("icewm-zram"))),
+        ("Bluetooth: accendi o spegni", item("Bluetooth: accendi o spegni", helper("icewm-bluetooth"))),
     ]
 
     theme_entries: list[tuple[str, str]] = [
-        (label, item(label, helper("labwc-theme-switcher", theme_id)))
+        (label, item(label, helper("icewm-theme-switcher", theme_id)))
         for theme_id, label in THEMES
     ]
     theme_entries.append(
-        ("Genera di nuovo gli sfondi", item("Genera di nuovo gli sfondi", helper("labwc-generate-wallpapers")))
+        ("Genera di nuovo gli sfondi", item("Genera di nuovo gli sfondi", helper("icewm-generate-wallpapers")))
     )
 
     desktops_body = "".join(
-        item(f"Desktop {n}", helper("labwc-desktop", str(n))) for n in range(1, 5)
+        item(f"Desktop {n}", f"wmctrl -s {n - 1}") for n in range(1, 5)
     )
 
-    # TOOL corto: le voci frequenti in chiaro, il resto in sottomenu tematici
-    # (labwc non ha lo scroll nei menu).
     tool_entries: list[tuple[str, str]] = [
-        ("AVVIA CAGE", item("AVVIA CAGE", f"{helper('labwc-cage')} --ask -- {helper('labwc-terminal')} --fullscreen --run {helper('labwc-cage-help')}")),
-        ("Preferenze della scrivania Labwc", item("Preferenze della scrivania Labwc", helper("labwc-preferences"))),
-        ("Aiuto, scorciatoie e sistema", item("Aiuto, scorciatoie e sistema", helper("labwc-help"))),
+        ("Preferenze della scrivania", item("Preferenze della scrivania", helper("icewm-preferences"))),
+        ("Aiuto, scorciatoie e sistema", item("Aiuto, scorciatoie e sistema", helper("icewm-help"))),
         ("App e menu", submenu("apps-tools-menu", "App e menu", sorted_body(app_menu_entries))),
         ("Cambia tema", submenu("theme-menu", "Cambia tema", sorted_body(theme_entries))),
         ("Desktop 1–4", submenu("desktop-switcher-menu", "Desktop 1–4", desktops_body)),
-        ("Schermo e monitor", submenu("screen-menu", "Schermo e monitor", sorted_body(screen_entries))),
+        ("Schermo", submenu("screen-menu", "Schermo", sorted_body(screen_entries))),
         ("Sessione", submenu("session-tools-menu", "Sessione", sorted_body(session_entries))),
         ("Sistema e diagnostica", submenu("system-menu", "Sistema e diagnostica", sorted_body(system_entries))),
     ]
 
-    # App create dall'utente: tutte dentro TOOL reverseloop, raggruppate con
-    # le categorie gia' esistenti (nessuna voce ripetuta nel menu principale).
     for category in sorted(user_groups, key=menu_sort_key):
         rows = sorted(
             user_groups[category], key=lambda app: menu_sort_key(app.name)
         )
-        slug = re.sub(r"[^a-z0-9]+", "-", category.casefold()).strip("-")
         tool_entries.append(
             (
                 category,
                 submenu(
-                    f"user-cat-{slug}",
+                    "user-cat",
                     category,
-                    "".join(item(app.name, app.command) for app in rows),
+                    "".join(item(app.name, app.command, app.icon) for app in rows),
                 ),
             )
         )
@@ -870,9 +826,6 @@ def build_menu(apps: list[App], favorites: list[tuple[str, str, str]]) -> str:
     tool_entries.sort(key=lambda row: menu_sort_key(row[0]))
     desktop_body = "".join(body for _label, body in tool_entries)
     parts.append(submenu("desktop-menu", "TOOL reverseloop", desktop_body))
-
-    parts.append("  </menu>\n\n")
-    parts.append("</openbox_menu>\n")
     return "".join(parts)
 
 
@@ -882,7 +835,7 @@ def render_menu() -> None:
     favorites = read_favorites()
     LABWC_DIR.mkdir(parents=True, exist_ok=True)
     content = build_menu(apps, favorites)
-    tmp = MENU_FILE.with_suffix(".xml.tmp")
+    tmp = MENU_FILE.with_suffix(".tmp")
     tmp.write_text(content, encoding="utf-8")
     os.replace(tmp, MENU_FILE)
     print(f"Menu generato: {MENU_FILE} ({len(apps)} applicazioni, {len(favorites)} preferite)")
@@ -1001,7 +954,7 @@ def json_state() -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Menu dinamico per labwc-q4os")
+    parser = argparse.ArgumentParser(description="Menu dinamico per icewm-q4os")
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--render", action="store_true")
     group.add_argument("--list-available", action="store_true")

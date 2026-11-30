@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  labwc-q4os — bootstrap per installazione one-liner
+#  icewm-q4os — bootstrap per installazione one-liner
 #
 #  Usa una copia cache del repository e scarica solo le modifiche (fetch
 #  incrementale). Verifica sempre origin, SHA256SUMS e ancora di fiducia.
-#  Con LABWC_Q4OS_FRESH=1 ignora la cache e clona in una directory temporanea.
+#  Con ICEWM_Q4OS_FRESH=1 ignora la cache e clona in una directory temporanea.
 # =============================================================================
 set -euo pipefail
 
-REPO_URL="https://github.com/reverseloop-dev/labwc-q4os.git"
-REPO_HTTPS="https://github.com/reverseloop-dev/labwc-q4os"
-CACHE="${LABWC_Q4OS_CACHE:-$HOME/.cache/labwc-q4os-src}"
+REPO_URL="https://github.com/reverseloop-dev/icewm-q4os-32bit.git"
+REPO_HTTPS="https://github.com/reverseloop-dev/icewm-q4os-32bit"
+CACHE="${ICEWM_Q4OS_CACHE:-$HOME/.cache/icewm-q4os-32bit-src}"
 MANIFEST_SHA256="1a57255c8c51202aedb906fb81901cd9edce4f200e0f91dc9412200a45e7c5fa"
 
-die() { printf '[labwc-q4os] ERRORE: %s\n' "$*" >&2; exit 1; }
+die() { printf '[icewm-q4os] ERRORE: %s\n' "$*" >&2; exit 1; }
 
 if ! command -v git >/dev/null 2>&1; then
     die "git non trovato. Su Q4OS/Debian: sudo apt install git"
@@ -27,7 +27,7 @@ cleanup() { [ -n "$WORK" ] && rm -rf "$WORK"; }
 trap cleanup EXIT
 
 cache_usable=0
-if [ "${LABWC_Q4OS_FRESH:-0}" != "1" ] && [ -d "$CACHE/.git" ]; then
+if [ "${ICEWM_Q4OS_FRESH:-0}" != "1" ] && [ -d "$CACHE/.git" ]; then
     cache_origin="$(git -C "$CACHE" remote get-url origin 2>/dev/null || true)"
     case "$cache_origin" in
         "$REPO_URL"|"$REPO_HTTPS"|"$REPO_HTTPS.git") cache_usable=1 ;;
@@ -36,10 +36,10 @@ fi
 
 if [ "$cache_usable" -eq 1 ]; then
     DEST="$CACHE"
-    printf '[labwc-q4os] Aggiornamento incrementale dalla cache...\n'
+    printf '[icewm-q4os] Aggiornamento incrementale dalla cache...\n'
     git -c core.hooksPath=/dev/null -c core.fsmonitor=false \
         -C "$DEST" fetch --depth 1 origin main >/dev/null 2>&1 ||
-        die "fetch incrementale non riuscito (usa LABWC_Q4OS_FRESH=1)."
+        die "fetch incrementale non riuscito (usa ICEWM_Q4OS_FRESH=1)."
     git -c core.hooksPath=/dev/null -c core.fsmonitor=false \
         -C "$DEST" reset --hard FETCH_HEAD >/dev/null 2>&1 ||
         die "reset della cache non riuscito."
@@ -47,7 +47,7 @@ if [ "$cache_usable" -eq 1 ]; then
 else
     if [ ! -e "$CACHE" ]; then
         mkdir -p "$(dirname "$CACHE")"
-        printf '[labwc-q4os] Primo download sorgenti verificati...\n'
+        printf '[icewm-q4os] Primo download sorgenti verificati...\n'
         if git clone --depth 1 --branch main "$REPO_URL" "$CACHE"; then
             DEST="$CACHE"
         else
@@ -56,10 +56,10 @@ else
         fi
     fi
     if [ -z "${DEST:-}" ]; then
-        WORK="$(mktemp -d "${TMPDIR:-/tmp}/labwc-q4os.XXXXXX")"
+        WORK="$(mktemp -d "${TMPDIR:-/tmp}/icewm-q4os.XXXXXX")"
         chmod 0700 "$WORK"
         DEST="$WORK/src"
-        printf '[labwc-q4os] Download sorgenti verificati...\n'
+        printf '[icewm-q4os] Download sorgenti verificati...\n'
         git clone --depth 1 --branch main "$REPO_URL" "$DEST" ||
             die "clone del repository non riuscito."
     fi
@@ -80,6 +80,6 @@ fi
 if ! (cd "$DEST" && sha256sum -c --strict --quiet SHA256SUMS); then
     die "verifica integrita' fallita: uno o piu' file del repository sono stati modificati."
 fi
-printf "[labwc-q4os] Integrita' verificata (%s).\n" "$actual_manifest"
+printf "[icewm-q4os] Integrita' verificata (%s).\n" "$actual_manifest"
 
 bash "$DEST/install.sh" "$@"
