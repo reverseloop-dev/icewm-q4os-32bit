@@ -1,0 +1,675 @@
+#!/usr/bin/env bash
+# =============================================================================
+#  labwc-doctor - controlli e riparazione del desktop labwc-q4os
+#  Uso: labwc-doctor [--fix] [--fix-system] [--quiet]
+# =============================================================================
+set -uo pipefail
+
+CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
+APPDATA="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+SHARE="${LABWC_Q4OS_SHARE:-${XDG_DATA_HOME:-$HOME/.local/share}/labwc-q4os}"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/labwc-q4os"
+BIN="$HOME/.local/bin"
+export PATH="$BIN:$PATH"
+
+QUIET=0
+FIX=0
+FIX_SYSTEM=0
+FAIL=0
+WARN=0
+PASS=0
+
+for arg in "$@"; do
+    case "$arg" in
+        --fix) FIX=1 ;;
+        --fix-system) FIX=1; FIX_SYSTEM=1 ;;
+        --quiet) QUIET=1 ;;
+        -h|--help)
+            cat <<'EOF'
+labwc-doctor — diagnostica del desktop labwc-q4os
+
+  --fix           ripara i file utente mancanti o non validi
+  --fix-system    ripara anche /usr/share/wayland-sessions (usa sudo)
+  --quiet         mostra solo avvisi ed errori
+EOF
+            exit 0
+            ;;
+        *)
+            printf 'Opzione sconosciuta: %s\n' "$arg" >&2
+            exit 2
+            ;;
+    esac
+done
+
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+    C_OK=$'\033[32m'; C_WARN=$'\033[33m'; C_ERR=$'\033[31m'
+    C_B=$'\033[1m'; C_R=$'\033[0m'; C_DIM=$'\033[2m'
+else
+    C_OK=''; C_WARN=''; C_ERR=''; C_B=''; C_R=''; C_DIM=''
+fi
+
+ok()   { PASS=$((PASS + 1)); [ "$QUIET" -eq 1 ] || printf '%s[ ok ]%s %s\n' "$C_OK" "$C_R" "$*"; }
+warn() { WARN=$((WARN + 1)); printf '%s[warn]%s %s\n' "$C_WARN" "$C_R" "$*"; }
+bad()  { FAIL=$((FAIL + 1)); printf '%s[FAIL]%s %s\n' "$C_ERR" "$C_R" "$*"; }
+info() { [ "$QUIET" -eq 1 ] || printf '%s[info]%s %s\n' "$C_DIM" "$C_R" "$*"; }
+fixed(){ [ "$QUIET" -eq 1 ] || printf '%s[fix ]%s %s\n' "$C_OK" "$C_R" "$*"; }
+
+have() { command -v "$1" >/dev/null 2>&1; }
+
+# Shell scelta dall'installer (marker ~/.config/labwc/shell): waybar di default.
+shell_mode=""
+[ -r "$CONFIG/labwc/shell" ] && shell_mode="$(tr -d '[:space:]' < "$CONFIG/labwc/shell")"
+
+valid_xml() {
+    python3 - "$1" <<'PY' >/dev/null 2>&1
+import sys
+import xml.etree.ElementTree as ET
+
+try:
+    ET.parse(sys.argv[1])
+except Exception:
+    raise SystemExit(1)
+PY
+}
+
+valid_json() {
+    python3 - "$1" <<'PY' >/dev/null 2>&1
+import json
+import re
+import sys
+
+try:
+    with open(sys.argv[1], encoding="utf-8") as handle:
+        text = handle.read()
+except OSError:
+    raise SystemExit(1)
+# JSONC: via commenti // e /* */ fuori dalle stringhe, poi virgole finali.
+out = []
+i = 0
+n = len(text)
+in_str = False
+esc = False
+while i < n:
+    ch = text[i]
+    if in_str:
+        out.append(ch)
+        if esc:
+            esc = False
+        elif ch == "\\":
+            esc = True
+        elif ch == '"':
+            in_str = False
+        i += 1
+        continue
+    if ch == '"':
+        in_str = True
+        out.append(ch)
+        i += 1
+        continue
+    if text.startswith("//", i):
+        j = text.find("\n", i)
+        i = n if j < 0 else j
+        continue
+    if text.startswith("/*", i):
+        j = text.find("*/", i + 2)
+        i = n if j < 0 else j + 2
+        continue
+    out.append(ch)
+    i += 1
+clean = "".join(out)
+clean = re.sub(r",(\s*[}\]])", r"\1", clean)
+try:
+    json.loads(clean)
+except Exception:
+    raise SystemExit(1)
+PY
+}
+
+version_ge() {
+    [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -n1)" = "$2" ]
+}
+
+restore_from_template() {
+    local template="$1" dest="$2" mode="$3"
+    [ -e "$dest" ] && return 0
+    [ -r "$SHARE/templates/$template" ] || return 1
+    mkdir -p "$(dirname "$dest")"
+    if [ "$template" = "rc.xml" ]; then
+        sed "s|@@HOME@@|$HOME|g" "$SHARE/templates/$template" > "$dest"
+        chmod "$mode" "$dest"
+    else
+        install -m "$mode" "$SHARE/templates/$template" "$dest"
+    fi
+    fixed "ripristinato $dest"
+}
+
+ensure_menu() {
+    if [ -r "$SHARE/scripts/render-menu.py" ]; then
+        python3 "$SHARE/scripts/render-menu.py" --render >/dev/null 2>&1 || return 1
+        fixed "menu.xml rigenerato"
+    fi
+}
+
+ensure_theme() {
+    local theme="nordic-cobalt"
+    [ -r "$CONFIG/labwc/theme" ] && theme="$(tr -d '[:space:]' < "$CONFIG/labwc/theme")"
+    APPLY="$BIN/labwc-theme-apply"
+    [ -x "$APPLY" ] || APPLY="$SHARE/scripts/labwc-theme-apply"
+    if [ -x "$APPLY" ]; then
+        LABWC_Q4OS_SKIP_LOGIN=1 "$APPLY" "$theme" --no-reload --quiet >/dev/null 2>&1 || return 1
+        fixed "file del tema rigenerati"
+    fi
+}
+
+ensure_wallpaper() {
+    local theme="nordic-cobalt"
+    [ -r "$CONFIG/labwc/theme" ] && theme="$(tr -d '[:space:]' < "$CONFIG/labwc/theme")"
+    [ -f "$SHARE/wallpapers/$theme.png" ] && return 0
+    if [ -r "$SHARE/scripts/generate-wallpapers.py" ]; then
+        python3 "$SHARE/scripts/generate-wallpapers.py" \
+            --output "$SHARE/wallpapers" --width 2560 --height 1440 \
+            --only "$theme" >/dev/null 2>&1 || return 1
+        fixed "sfondo rigenerato: $theme"
+    else
+        return 1
+    fi
+}
+
+ensure_touchscreen() {
+    [ -f "$CONFIG/labwc/touchscreen.enabled" ] || return 0
+    if [ -r "$CONFIG/labwc/rc.xml" ] && ! grep -q '<size>13</size>' "$CONFIG/labwc/rc.xml"; then
+        sed -i 's|<size>10</size>|<size>13</size>|g' "$CONFIG/labwc/rc.xml"
+        fixed "font touch ripristinato in rc.xml"
+    fi
+    if [ -r "$CONFIG/labwc/environment" ] &&
+       ! grep -q '^QT_SCALE_FACTOR=' "$CONFIG/labwc/environment"; then
+        sed -i '/^QT_AUTO_SCREEN_SCALE_FACTOR=/d;/^GDK_SCALE=/d;/^MOZ_USE_XINPUT2=/d' \
+            "$CONFIG/labwc/environment"
+        {
+            printf 'QT_AUTO_SCREEN_SCALE_FACTOR=0\n'
+            printf 'QT_SCALE_FACTOR=1.25\n'
+            printf 'GDK_SCALE=1\n'
+            printf 'MOZ_USE_XINPUT2=1\n'
+        } >> "$CONFIG/labwc/environment"
+        fixed "variabili touch ripristinate in environment"
+    fi
+}
+
+# ---------------------------------------------------------------------------
+# Riparazioni (prima dei controlli)
+# ---------------------------------------------------------------------------
+if [ "$FIX" -eq 1 ]; then
+    info "Riparazione configurazione utente..."
+    mkdir -p "$CONFIG/labwc" "$CONFIG/waybar" "$CONFIG/fuzzel" "$CONFIG/mako" \
+             "$CONFIG/wlogout" "$CONFIG/gtk-3.0" "$CONFIG/gtk-4.0" \
+             "$APPDATA" "$SHARE/wallpapers" "$STATE"
+
+    restore_from_template rc.xml "$CONFIG/labwc/rc.xml" 0644 || true
+    if [ "$shell_mode" = "noctalia" ] && have noctalia && [ -r "$CONFIG/labwc/rc.xml" ]; then
+        # Launcher Noctalia sui tasti che prima aprivano Fuzzel.
+        for launcher_key in W-d A-F2 W-space; do
+            sed -i "/<keybind key=\"$launcher_key\">/,/<\\/keybind>/ s|command=\"fuzzel\"|command=\"noctalia msg panel-toggle launcher\"|" \
+                "$CONFIG/labwc/rc.xml"
+        done
+    fi
+    restore_from_template environment "$CONFIG/labwc/environment" 0644 || true
+    restore_from_template autostart "$CONFIG/labwc/autostart" 0755 || true
+    restore_from_template help.txt "$CONFIG/labwc/help.txt" 0644 || true
+    restore_from_template waybar-config.jsonc "$CONFIG/waybar/config.jsonc" 0644 || true
+    restore_from_template wlogout-layout "$CONFIG/wlogout/layout" 0644 || true
+    restore_from_template gtk-settings.ini "$CONFIG/gtk-3.0/settings.ini" 0644 || true
+    restore_from_template gtk-settings.ini "$CONFIG/gtk-4.0/settings.ini" 0644 || true
+
+    ensure_touchscreen || true
+    ensure_wallpaper || true
+    ensure_theme || true
+    ensure_menu || true
+    chmod 0755 "$CONFIG/labwc/autostart" 2>/dev/null || true
+
+    if [ "$FIX_SYSTEM" -eq 1 ] && have sudo; then
+        if [ ! -f /usr/share/wayland-sessions/labwc.desktop ]; then
+            session_exec="/usr/local/libexec/labwc-q4os/labwc-session"
+            [ -x "$session_exec" ] || session_exec="labwc"
+            session_tmp="$(mktemp)"
+            cat > "$session_tmp" <<EOF
+[Desktop Entry]
+Name=Labwc
+Comment=Desktop Wayland moderno (labwc-q4os by reverseloop-dev)
+Exec=$session_exec
+TryExec=$session_exec
+Type=Application
+DesktopNames=labwc
+Keywords=wayland;labwc;q4os;
+EOF
+            sudo install -d -m 0755 /usr/share/wayland-sessions
+            sudo install -m 0644 "$session_tmp" /usr/share/wayland-sessions/labwc.desktop
+            rm -f "$session_tmp"
+            fixed "sessione /usr/share/wayland-sessions/labwc.desktop ripristinata"
+        fi
+    fi
+
+    if [ -n "${WAYLAND_DISPLAY:-}" ] && pgrep -x labwc >/dev/null 2>&1 && [ -x "$BIN/labwc-reload" ]; then
+        "$BIN/labwc-reload" >/dev/null 2>&1 || true
+        fixed "desktop ricaricato"
+    fi
+fi
+
+# ---------------------------------------------------------------------------
+# Controlli
+# ---------------------------------------------------------------------------
+if [ "$QUIET" -eq 0 ]; then
+    printf '\n%sLabwc Doctor%s — controlli desktop\n' "$C_B" "$C_R"
+    printf '%sOS: %s%s\n\n' "$C_DIM" "$(sed -n 's/^PRETTY_NAME="\(.*\)"/\1/p' /etc/os-release 2>/dev/null)" "$C_R"
+fi
+
+# Sistema e compositor
+if have labwc; then
+    labwc_ver="$(labwc --version 2>/dev/null | head -n1 | awk '{print $2}')"
+    labwc_ver="${labwc_ver:-0}"
+    ok "labwc installato ($labwc_ver)"
+    if version_ge "$labwc_ver" "0.7.0"; then
+        ok "versione labwc compatibile con la configurazione completa"
+    else
+        warn "labwc $labwc_ver e' vecchio: alcune decorazioni/azioni verranno ignorate (consigliato >=0.7)"
+    fi
+else
+    bad "labwc non installato: esegui ./install.sh da Q4OS 6 / Debian 13"
+fi
+
+for cmd in waybar fuzzel foot labwc-terminal python3 swaybg mako grim slurp swaylock lxpolkit pkexec; do
+    # Con Noctalia non servono Waybar, Fuzzel e Mako.
+    if [ "$shell_mode" = "noctalia" ] &&
+        { [ "$cmd" = waybar ] || [ "$cmd" = fuzzel ] || [ "$cmd" = mako ]; }; then
+        continue
+    fi
+    if have "$cmd"; then
+        ok "comando disponibile: $cmd"
+    else
+        bad "comando mancante: $cmd (reinstalla con ./install.sh)"
+    fi
+done
+
+term_pref="foot"
+term_conf="${XDG_CONFIG_HOME:-$HOME/.config}/labwc/terminal"
+[ -r "$term_conf" ] &&
+    term_pref="$(tr -d '[:space:]' < "$term_conf" 2>/dev/null || echo foot)"
+if [ "$term_pref" = "terminator" ]; then
+    if have terminator; then
+        ok "terminale scelto: Terminator"
+    else
+        bad "terminale scelto Terminator ma non installato (usa labwc-terminal --help)"
+    fi
+else
+    ok "terminale scelto: foot"
+fi
+
+for cmd in xwayland brightnessctl nm-applet pavucontrol zramctl cliphist; do
+    if [ "$cmd" = "xwayland" ]; then
+        if have Xwayland || have xwayland; then
+            ok "comando disponibile: Xwayland"
+        else
+            warn "comando opzionale mancante: Xwayland"
+        fi
+        continue
+    fi
+    if have "$cmd"; then
+        ok "comando disponibile: $cmd"
+    else
+        warn "comando opzionale mancante: $cmd"
+    fi
+done
+
+if [ -d /dev/dri ]; then
+    ok "dispositivi DRM presenti (/dev/dri)"
+else
+    warn "/dev/dri assente: Wayland potrebbe non partire (driver GPU?)"
+fi
+
+if [ -n "${WAYLAND_DISPLAY:-}" ]; then
+    ok "sessione Wayland attiva (WAYLAND_DISPLAY=$WAYLAND_DISPLAY)"
+    if pgrep -x labwc >/dev/null 2>&1; then
+        ok "labwc in esecuzione"
+    else
+        bad "WAYLAND_DISPLAY impostato ma labwc non in esecuzione"
+    fi
+else
+    info "non sei dentro una sessione Wayland: i controlli runtime sono limitati"
+fi
+
+if [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -d "$XDG_RUNTIME_DIR" ]; then
+    perm="$(stat -c '%a' "$XDG_RUNTIME_DIR" 2>/dev/null || echo '?')"
+    if [ "$perm" = "700" ]; then
+        ok "XDG_RUNTIME_DIR con permessi corretti (700)"
+    else
+        warn "XDG_RUNTIME_DIR ha permessi $perm (atteso 700)"
+    fi
+else
+    warn "XDG_RUNTIME_DIR non impostato o inesistente"
+fi
+
+# Configurazione labwc
+for file in rc.xml menu.xml autostart environment themerc-override help.txt; do
+    if [ -r "$CONFIG/labwc/$file" ]; then
+        ok "config presente: ~/.config/labwc/$file"
+    else
+        bad "config mancante: ~/.config/labwc/$file (usa --fix)"
+    fi
+done
+
+for xml in rc.xml menu.xml; do
+    if [ -r "$CONFIG/labwc/$xml" ]; then
+        if valid_xml "$CONFIG/labwc/$xml"; then
+            ok "$xml: XML valido"
+        else
+            bad "$xml: XML non valido"
+        fi
+    fi
+done
+
+if [ -r "$CONFIG/labwc/menu.xml" ]; then
+    if grep -q 'id="root-menu"' "$CONFIG/labwc/menu.xml"; then
+        ok "menu.xml contiene root-menu"
+    else
+        bad "menu.xml non contiene root-menu"
+    fi
+    if grep -q 'reverseloop-dev' "$CONFIG/labwc/menu.xml"; then
+        ok "firma reverseloop-dev presente nel menu"
+    else
+        warn "firma reverseloop-dev assente dal menu"
+    fi
+fi
+
+if [ -x "$CONFIG/labwc/autostart" ]; then
+    ok "autostart eseguibile"
+else
+    bad "autostart non eseguibile (usa --fix)"
+fi
+
+theme_id="nordic-cobalt"
+[ -r "$CONFIG/labwc/theme" ] && theme_id="$(tr -d '[:space:]' < "$CONFIG/labwc/theme")"
+case "$theme_id" in
+    nordic-cobalt|muted-crimson|sage-emerald)
+        ok "tema valido: $theme_id" ;;
+    *)
+        bad "tema non valido in ~/.config/labwc/theme: $theme_id" ;;
+esac
+
+# Touchscreen
+if [ -f "$CONFIG/labwc/touchscreen.enabled" ]; then
+    for touch_cmd in wvkbd-mobintl lisgd; do
+        if have "$touch_cmd"; then
+            ok "touch: $touch_cmd presente"
+        else
+            bad "touch: $touch_cmd mancante (reinstalla con --touch)"
+        fi
+    done
+    if id -nG "${USER:-$(id -un)}" | tr ' ' '\n' | grep -qx input; then
+        ok "touch: utente nel gruppo input"
+    else
+        bad "touch: utente non nel gruppo input (serve un nuovo login)"
+    fi
+fi
+
+# Shell desktop (marker ~/.config/labwc/shell)
+case "$shell_mode" in
+    noctalia)
+        if have noctalia; then
+            ok "shell: Noctalia v5"
+        else
+            bad "shell: marker noctalia ma comando mancante (fallback Waybar+Fuzzel; reinstalla con --shell noctalia)"
+        fi
+        ;;
+    waybar|"")
+        if have waybar && have fuzzel; then
+            ok "shell: Waybar + Fuzzel"
+        else
+            bad "shell: Waybar/Fuzzel mancanti (reinstalla con ./install.sh)"
+        fi
+        ;;
+    *)
+        warn "shell: marker non valido '$shell_mode' (atteso waybar|noctalia), uso Waybar + Fuzzel"
+        ;;
+esac
+
+xkb_layout=""
+if [ -r "$CONFIG/labwc/environment" ]; then
+    xkb_layout="$(sed -n 's/^XKB_DEFAULT_LAYOUT=//p' "$CONFIG/labwc/environment" | tail -n1)"
+fi
+if [ -n "$xkb_layout" ]; then
+    ok "layout tastiera labwc: $xkb_layout"
+    case "${LANG:-}${LC_ALL:-}" in
+        it*) [[ "$xkb_layout" == it* ]] || warn "locale italiano ma layout labwc '$xkb_layout' (atteso it)" ;;
+    esac
+else
+    warn "XKB_DEFAULT_LAYOUT assente in ~/.config/labwc/environment (labwc usa US)"
+fi
+if [ -r /etc/default/keyboard ]; then
+    system_layout="$(sed -n 's/^XKBLAYOUT="\?\([^" ]*\)"\?.*/\1/p' /etc/default/keyboard | head -n1)"
+    if [ -n "$system_layout" ]; then
+        ok "layout tastiera sistema/login: $system_layout"
+    fi
+fi
+
+icon_theme="${XDG_DATA_HOME:-$HOME/.local/share}/icons/labwc-q4os"
+if [ -L "$icon_theme" ] && [ -r "$icon_theme/index.theme" ] && [ -d "$icon_theme/scalable/apps" ]; then
+    ok "icone del tema: labwc-q4os -> $(readlink -f "$icon_theme")"
+else
+    warn "icone del tema mancanti o non collegate (usa --fix)"
+fi
+if command -v gsettings >/dev/null 2>&1; then
+    gtk_icon="$(gsettings get org.gnome.desktop.interface icon-theme 2>/dev/null |
+        tr -d "'")"
+    if [ "$gtk_icon" = "labwc-q4os" ]; then
+        ok "GTK usa le icone labwc-q4os (GSettings)"
+    else
+        warn "GTK non usa le icone labwc-q4os (valore: ${gtk_icon:-vuoto}; usa --fix)"
+    fi
+elif grep -q '^gtk-icon-theme-name=labwc-q4os' "$CONFIG/gtk-3.0/settings.ini" 2>/dev/null; then
+    ok "GTK usa gtk-icon-theme-name=labwc-q4os (fallback settings.ini)"
+else
+    warn "GTK non usa le icone labwc-q4os"
+fi
+
+if [ -f "$SHARE/wallpapers/$theme_id.png" ]; then
+    ok "sfondo del tema presente"
+else
+    bad "sfondo mancante: $SHARE/wallpapers/$theme_id.png (usa --fix)"
+fi
+
+# Waybar
+if [ -r "$CONFIG/waybar/config.jsonc" ]; then
+    if valid_json "$CONFIG/waybar/config.jsonc"; then
+        ok "Waybar: config.jsonc valido"
+    else
+        bad "Waybar: config.jsonc non valido"
+    fi
+else
+    bad "Waybar: config.jsonc mancante (usa --fix)"
+fi
+if [ -r "$CONFIG/waybar/style.css" ]; then
+    if grep -q '@@[A-Z_]*@@' "$CONFIG/waybar/style.css"; then
+        bad "Waybar: style.css contiene token non sostituiti"
+    else
+        ok "Waybar: style.css renderizzato"
+    fi
+else
+    bad "Waybar: style.css mancante (usa --fix)"
+fi
+
+# Fuzzel, Mako, wlogout
+for file in "$CONFIG/fuzzel/fuzzel.ini" "$CONFIG/mako/config" "$CONFIG/wlogout/layout" "$CONFIG/wlogout/style.css"; do
+    if [ -r "$file" ]; then
+        ok "presente: ${file#"$HOME"/}"
+    else
+        bad "mancante: ${file#"$HOME"/} (usa --fix)"
+    fi
+done
+
+# Script
+for helper in labwc-theme-apply labwc-theme-switcher labwc-menu-editor labwc-reload \
+              labwc-help labwc-screenshot labwc-zram labwc-doctor labwc-app-manager \
+              labwc-update-check labwc-update-copy labwc-update-popup labwc-update-run labwc-update-gui labwc-preferences \
+              labwc-desktop labwc-desktop-state labwc-desktop-status labwc-desktop-menu \
+              labwc-power-menu labwc-sysinfo labwc-touchscreen labwc-login-theme labwc-fuzzel-apps labwc-session-start; do
+    if [ -x "$BIN/$helper" ]; then
+        ok "helper eseguibile: $helper"
+    else
+        bad "helper mancante/non eseguibile: $helper"
+    fi
+done
+
+# Helper root per il tema login
+if [ -x /usr/local/libexec/labwc-q4os/login-theme-apply ]; then
+    ok "helper root: login-theme-apply"
+else
+    bad "helper login mancante: /usr/local/libexec/labwc-q4os/login-theme-apply (riesegui install.sh)"
+fi
+for login_theme in nordic-cobalt muted-crimson sage-emerald; do
+    if [ -r "/usr/share/labwc-q4os/login-themes/$login_theme/Main.qml" ]; then
+        ok "tema login presente: $login_theme"
+    else
+        bad "tema login mancante: $login_theme"
+    fi
+done
+
+# Sessione nel display manager
+if [ -r /usr/share/wayland-sessions/labwc.desktop ]; then
+    ok "sessione Wayland registrata"
+    if grep -q '^Exec=/usr/local/libexec/labwc-q4os/labwc-session' /usr/share/wayland-sessions/labwc.desktop; then
+        if [ -x /usr/local/libexec/labwc-q4os/labwc-session ]; then
+            if grep -q 'labwc -C' /usr/local/libexec/labwc-q4os/labwc-session; then
+                ok "sessione Wayland usa il wrapper labwc (-C)"
+            else
+                bad "wrapper sessione: manca 'labwc -C' (config directory)"
+            fi
+        else
+            bad "wrapper sessione mancante: /usr/local/libexec/labwc-q4os/labwc-session"
+        fi
+    elif grep -q '^Exec=labwc' /usr/share/wayland-sessions/labwc.desktop; then
+        ok "sessione Wayland punta a labwc (senza wrapper)"
+    else
+        bad "sessione Wayland senza Exec valido"
+    fi
+else
+    bad "sessione Wayland mancante: /usr/share/wayland-sessions/labwc.desktop (usa --fix-system)"
+fi
+
+dm=""
+if [ -e /etc/systemd/system/display-manager.service ]; then
+    dm="$(basename "$(readlink -f /etc/systemd/system/display-manager.service)" .service)"
+fi
+if [ -n "$dm" ]; then
+    case "$dm" in
+        tdm|tdm-trinity)
+            warn "display manager TDM: se Labwc non compare, usa SDDM o 'dbus-run-session labwc' da TTY" ;;
+        sddm|gdm3|gdm|lightdm|greetd)
+            ok "display manager: $dm" ;;
+        *)
+            info "display manager: $dm (verifica il supporto Wayland)" ;;
+    esac
+fi
+
+# Portali e XWayland
+if [ -e /usr/share/xdg-desktop-portal/portals/wlr.portal ] ||
+   [ -e /usr/libexec/xdg-desktop-portal-wlr ] ||
+   [ -e /usr/lib/xdg-desktop-portal-wlr ]; then
+    ok "xdg-desktop-portal-wlr presente"
+else
+    warn "xdg-desktop-portal-wlr non trovato: condivisione schermo/file dialog limitati"
+fi
+
+if have Xwayland || have xwayland; then
+    ok "XWayland disponibile per app X11"
+else
+    warn "XWayland non installato: le app X11 non partiranno"
+fi
+
+# Processi della sessione
+if [ -n "${WAYLAND_DISPLAY:-}" ]; then
+    if [ "$shell_mode" = "noctalia" ] && have noctalia; then
+        session_procs="noctalia"
+    else
+        session_procs="waybar mako swaybg"
+    fi
+    for proc in $session_procs; do
+        if pgrep -x "$proc" >/dev/null 2>&1; then
+            ok "processo attivo: $proc"
+        else
+            warn "processo non attivo: $proc (apri il menu o riavvia la sessione)"
+        fi
+    done
+fi
+
+# Memoria / zram
+if have zramctl; then
+    if zram_active="$(zramctl 2>/dev/null)" && [ -n "$zram_active" ]; then
+        ok "zram attivo"
+    else
+        warn "zram non attivo: apri 'ZRAM — memoria compressa' dal menu"
+    fi
+else
+    warn "zramctl non disponibile"
+fi
+
+swap_val="$(cat /proc/sys/vm/swappiness 2>/dev/null || echo '?')"
+cache_val="$(cat /proc/sys/vm/vfs_cache_pressure 2>/dev/null || echo '?')"
+if [ "$swap_val" != "?" ]; then
+    if have zramctl && [ -n "$(zramctl 2>/dev/null)" ]; then
+        if [ "$swap_val" -lt 60 ]; then
+            warn "vm.swappiness=$swap_val con zram attivo (consigliato 100)"
+        else
+            ok "vm.swappiness=$swap_val adatto a zram"
+        fi
+    else
+        if [ "$swap_val" -gt 60 ]; then
+            warn "vm.swappiness=$swap_val senza zram (consigliato 10)"
+        else
+            ok "vm.swappiness=$swap_val"
+        fi
+    fi
+    [ "$cache_val" != "?" ] && info "vm.vfs_cache_pressure=$cache_val"
+fi
+
+# Controllo aggiornamenti
+if [ -x "$BIN/labwc-update-check" ]; then
+    if "$BIN/labwc-update-check" --is-enabled >/dev/null 2>&1; then
+        ok "controllo aggiornamenti attivo (disattivabile dall'utente)"
+    else
+        info "controllo aggiornamenti disattivato (riattivabile con password root)"
+    fi
+    if [ -r "$STATE/update-status.json" ]; then
+        if grep -q '"available":true' "$STATE/update-status.json"; then
+            warn "e' disponibile una nuova versione di labwc-q4os"
+        else
+            ok "nessun aggiornamento disponibile dall'ultimo controllo"
+        fi
+    else
+        info "controllo aggiornamenti non ancora eseguito"
+    fi
+else
+    warn "labwc-update-check mancante"
+fi
+
+# Log recente
+if [ -r "$STATE/session.log" ]; then
+    size="$(stat -c '%s' "$STATE/session.log" 2>/dev/null || echo 0)"
+    [ "$size" -gt 5242880 ] && warn "session.log supera 5 MB: valuta di ruotarlo"
+    recent="$(tail -n 120 "$STATE/session.log" 2>/dev/null | grep -Ei 'error|failed|invalid|segmentation' | tail -n 4 || true)"
+    if [ -n "$recent" ]; then
+        warn "possibili errori recenti in session.log:"
+        printf '%s\n' "$recent" | sed 's/^/       /'
+    else
+        ok "nessun errore recente evidente in session.log"
+    fi
+else
+    info "session.log non ancora creato (normale prima del primo login)"
+fi
+
+# ---------------------------------------------------------------------------
+printf '\n%sRiepilogo:%s %d ok, %d avvisi, %d errori\n' "$C_B" "$C_R" "$PASS" "$WARN" "$FAIL"
+if [ "$FAIL" -gt 0 ]; then
+    printf 'Esegui: labwc-doctor --fix    (oppure --fix-system per la sessione Wayland)\n' >&2
+    exit 1
+fi
+[ "$WARN" -gt 0 ] && printf "Ci sono avvisi da verificare, ma il desktop e' funzionale.\n"
+exit 0

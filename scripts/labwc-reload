@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# =============================================================================
+#  labwc-reload - ricarica menu, decorazioni e Waybar senza riavviare la sessione
+# =============================================================================
+set -euo pipefail
+
+CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/labwc-q4os"
+mkdir -p "$STATE"
+
+shell_mode="waybar"
+if [ -r "$CONFIG/labwc/shell" ]; then
+    shell_mode="$(tr -d '[:space:]' < "$CONFIG/labwc/shell")"
+fi
+use_noctalia=0
+if [ "$shell_mode" = "noctalia" ] && command -v noctalia >/dev/null 2>&1; then
+    use_noctalia=1
+fi
+
+if pgrep -x labwc >/dev/null 2>&1 && [ -n "${WAYLAND_DISPLAY:-}" ]; then
+    labwc --reconfigure >/dev/null 2>&1 || pkill -HUP -x labwc >/dev/null 2>&1 || printf 'labwc --reconfigure ha restituito un errore\n' >&2
+fi
+
+if [ "$use_noctalia" -eq 0 ] && [ -n "${WAYLAND_DISPLAY:-}" ] && command -v waybar >/dev/null 2>&1; then
+    pkill -x noctalia >/dev/null 2>&1 || true
+    if pkill -x waybar >/dev/null 2>&1; then sleep 0.25; fi
+    setsid -f waybar -c "$CONFIG/waybar/config.jsonc" -s "$CONFIG/waybar/style.css" \
+        >>"$STATE/session.log" 2>&1 || true
+fi
+
+if [ "$shell_mode" = "noctalia" ] && command -v noctalia >/dev/null 2>&1 &&
+    pgrep -x noctalia >/dev/null 2>&1; then
+    timeout 2 noctalia msg config-reload >/dev/null 2>&1 || true
+fi
+
+if pgrep -x mako >/dev/null 2>&1 && command -v makoctl >/dev/null 2>&1; then
+    makoctl reload >/dev/null 2>&1 || true
+fi
+
+if [ "${LABWC_Q4OS_SILENT:-0}" != "1" ] &&
+    command -v notify-send >/dev/null 2>&1 && [ -n "${WAYLAND_DISPLAY:-}" ]; then
+    notify-send -a "Labwc" "Desktop ricaricato" "Menu, temi e barra aggiornati" || true
+fi
+
+printf 'Menu e desktop ricaricati.\n'

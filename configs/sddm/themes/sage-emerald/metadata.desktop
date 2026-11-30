@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Labwc Q4OS — Bottom Dock
+Comment=Tema SDDM verde con dock di accesso orizzontale in basso
+Type=Application
+
+[SddmGreeterTheme]
+QtVersion=6
