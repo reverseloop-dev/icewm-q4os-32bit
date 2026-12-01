@@ -1,0 +1,84 @@
+# Windows 11 inspired IceWM theme — lightweight flat variant
+ThemeDescription="Windows 11 inspired, flat and lightweight for IceWM"
+ThemeAuthor="reverseloop-dev"
+License="MIT"
+
+Look=flat
+TitleBarHeight=24
+TitleBarJustify=50
+TitleButtonsLeft=""
+TitleButtonsRight="xmi"
+TitleButtonsSupported="xmi"
+BorderSizeX=1
+BorderSizeY=1
+CornerSizeX=0
+CornerSizeY=0
+DlgBorderSizeX=1
+DlgBorderSizeY=1
+SmallIconSize=16
+RolloverButtonsSupported=1
+
+# Titlebar / window frame
+ColorActiveTitleBar="rgb:F3/F3/F3"
+ColorNormalTitleBar="rgb:F3/F3/F3"
+ColorActiveTitleBarText="rgb:1A/1A/1A"
+ColorNormalTitleBarText="rgb:7A/7A/7A"
+ColorActiveBorder="rgb:E5/E5/E5"
+ColorNormalBorder="rgb:E5/E5/E5"
+ColorActiveButton="rgb:E6/F2/FB"
+ColorNormalButton="rgb:F3/F3/F3"
+ColorNormalTitleButton="rgb:F3/F3/F3"
+ColorActiveTitleButton="rgb:F3/F3/F3"
+ColorActiveButtonText="rgb:00/67/C0"
+ColorNormalButtonText="rgb:1A/1A/1A"
+TitleFontNameXft="Noto Sans:size=10:bold"
+ActiveButtonFontNameXft="Noto Sans:size=10:bold"
+NormalButtonFontNameXft="Noto Sans:size=10"
+
+# Menu
+ColorNormalMenu="rgb:F9/F9/F9"
+ColorActiveMenuItem="rgb:00/78/D4"
+ColorNormalMenuItemText="rgb:1A/1A/1A"
+ColorActiveMenuItemText="rgb:FF/FF/FF"
+ColorDisabledMenuItemText="rgb:9A/9A/9A"
+MenuFontNameXft="Noto Sans:size=10"
+ShowSettingsMenu=1
+ShowFocusModeMenu=0
+ShowThemesMenu=1
+ShowHelp=0
+ShowLogoutMenu=1
+ShowLogoutSubMenu=1
+ShowWindowList=0
+
+# Taskbar
+TaskBarAtTop=0
+TaskBarClockLeds=0
+TrayDrawBevel=0
+TrayShowAllWindows=1
+TaskBarShowCollapseButton=1
+ColorDefaultTaskBar="rgb:F3/F3/F3"
+ColorNormalTaskBarApp="rgb:F3/F3/F3"
+ColorNormalTaskBarAppText="rgb:1A/1A/1A"
+ColorActiveTaskBarApp="rgb:E6/F2/FB"
+ColorActiveTaskBarAppText="rgb:00/67/C0"
+ColorMinimizedTaskBarApp="rgb:F3/F3/F3"
+ColorMinimizedTaskBarAppText="rgb:5C/5C/5C"
+NormalTaskBarFontNameXft="Noto Sans:size=10"
+ActiveTaskBarFontNameXft="Noto Sans:size=10"
+
+# Misc controls
+ColorToolTip="rgb:FF/FF/FF"
+ColorToolTipText="rgb:1A/1A/1A"
+ColorClock="rgb:F3/F3/F3"
+ColorClockText="rgb:1A/1A/1A"
+ColorLabel="rgb:F3/F3/F3"
+ColorDialog="rgb:F9/F9/F9"
+ColorQuickSwitch="rgb:F9/F9/F9"
+ColorQuickSwitchText="rgb:1A/1A/1A"
+ColorScrollBar="rgb:F3/F3/F3"
+ColorScrollBarSlider="rgb:C8/C8/C8"
+ColorScrollBarButton="rgb:F3/F3/F3"
+ColorScrollBarButtonArrow="rgb:1A/1A/1A"
+ColorListBox="rgb:FF/FF/FF"
+ColorListBoxSelection="rgb:00/78/D4"
+ListBoxFontNameXft="Noto Sans:size=10"

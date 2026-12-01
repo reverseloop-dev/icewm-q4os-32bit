@@ -47,6 +47,12 @@ if [ -d configs/icewm/themes/Nitrogen ] &&
 else
     bad "Nitrogen incompleto"
 fi
+if [ -s configs/icewm/themes/win95-dark/default.theme ] &&
+    [ "$(find configs/icewm/themes/win95-dark -name '*.xpm' | wc -l)" -ge 11 ]; then
+    pass "win95-dark: default.theme e XPM"
+else
+    bad "win95-dark incompleto"
+fi
 
 # 4. Installer: IceWM X11, i386, niente stack Wayland/Cage
 check "installer X11/i386"

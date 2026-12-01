@@ -11,7 +11,7 @@ set -euo pipefail
 REPO_URL="https://github.com/reverseloop-dev/icewm-q4os-32bit.git"
 REPO_HTTPS="https://github.com/reverseloop-dev/icewm-q4os-32bit"
 CACHE="${ICEWM_Q4OS_CACHE:-$HOME/.cache/icewm-q4os-32bit-src}"
-MANIFEST_SHA256="8adb45b4331bf8a44547aabe1142785992776aecdc2016722dc9185479a8da7a"
+MANIFEST_SHA256="b6aa8cc9b3195d63e91f1ed13872513bb832ae7d83dcd8d343bdbf6daa1c459d"
 
 die() { printf '[icewm-q4os] ERRORE: %s\n' "$*" >&2; exit 1; }
 

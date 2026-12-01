@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  icewm-theme-apply - applica palette progetto, icone, sfondo e tema Nitrogen
+#  icewm-theme-apply - applica palette progetto, icone, sfondo e skin IceWM
 #  Uso: icewm-theme-apply [nordic-cobalt|muted-crimson|sage-emerald]
 # =============================================================================
 set -euo pipefail
@@ -41,13 +41,24 @@ THEME="$(normalize_theme "$THEME")" || { printf 'Tema non valido.\n' >&2; exit 2
 
 mkdir -p "$ICEWM_HOME/themes" "$ICEWM_HOME" "$CONFIG/icewm" "$SHARE/wallpapers"
 
-# Tema Nitrogen: copia solo se la sorgente esiste; mai alterare gli XPM.
-if [ -d "$SHARE/themes/Nitrogen" ]; then
-    rm -rf "$ICEWM_HOME/themes/Nitrogen"
-    cp -a "$SHARE/themes/Nitrogen" "$ICEWM_HOME/themes/Nitrogen"
-    chmod -R u+rwX "$ICEWM_HOME/themes/Nitrogen" 2>/dev/null || true
+# Skin IceWM scelta all'installazione: Nitrogen (default), Windows11 o win95-dark.
+SKIN="nitrogen"
+if [ -r "$CONFIG/icewm/skin-name" ]; then
+    SKIN="$(tr -d '[:space:]' < "$CONFIG/icewm/skin-name")"
 fi
-printf 'Theme = "Nitrogen/default.theme"\n' >"$ICEWM_HOME/theme"
+case "$SKIN" in
+    win11) SKIN_DIR="Windows11" ;;
+    win95) SKIN_DIR="win95-dark" ;;
+    *) SKIN="nitrogen"; SKIN_DIR="Nitrogen" ;;
+esac
+
+# Copia la skin solo se la sorgente esiste; mai alterare gli XPM.
+if [ -d "$SHARE/themes/$SKIN_DIR" ]; then
+    rm -rf "$ICEWM_HOME/themes/$SKIN_DIR"
+    cp -a "$SHARE/themes/$SKIN_DIR" "$ICEWM_HOME/themes/$SKIN_DIR"
+    chmod -R u+rwX "$ICEWM_HOME/themes/$SKIN_DIR" 2>/dev/null || true
+fi
+printf 'Theme = "%s/default.theme"\n' "$SKIN_DIR" >"$ICEWM_HOME/theme"
 printf '%s\n' "$THEME" >"$CONFIG/icewm/theme-name"
 
 # Sfondo coordinato alla palette scelta.
@@ -73,4 +84,4 @@ if [ "$RELOAD" -eq 1 ] && command -v icewm >/dev/null 2>&1 &&
     pgrep -x icewm >/dev/null 2>&1; then
     icewm --restart >/dev/null 2>&1 || true
 fi
-[ "$QUIET" -eq 1 ] || printf 'Tema applicato: %s + Nitrogen\n' "$THEME"
+[ "$QUIET" -eq 1 ] || printf 'Tema applicato: %s + %s\n' "$THEME" "$SKIN_DIR"

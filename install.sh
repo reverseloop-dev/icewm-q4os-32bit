@@ -69,6 +69,7 @@ FORCE_OS=0
 XKB_LAYOUT=""
 WANT_SHELL=""
 WANT_TERMINAL=""
+WANT_SKIN=""
 MINIMAL=0
 PLAN_ONLY=0
 RESTORE_ID=""
@@ -76,7 +77,7 @@ LIST_BACKUPS=0
 
 usage() {
     cat <<'EOF'
-icewm-q4os — installer per Q4OS / Debian
+icewm-q4os 32-bit — installer per Q4OS / Debian i386
 
 Uso: ./install.sh [opzioni]
 
@@ -106,6 +107,7 @@ Opzioni:
   --quick             Aggiorna senza domande, usando le opzioni salvate
   --configure         Chiedi comunque tutti i parametri prima di aggiornare
   --terminal NOME     Terminale: xterm|terminator (default: xterm)
+  --skin NOME         Tema IceWM: nitrogen|win11|win95 (default: nitrogen)
   --minimal           Solo pacchetti base, senza opzionali consigliati
   --plan, --dry-run   Mostra piano pacchetti e delta APT, senza installare
   --swappiness N      Imposta vm.swappiness a N (0-200)
@@ -179,6 +181,10 @@ while [ "$#" -gt 0 ]; do
             [ "$#" -ge 2 ] || die "--terminal richiede un valore (foot|terminator)"
             WANT_TERMINAL="$2"; shift 2 ;;
         --terminal=*) WANT_TERMINAL="${1#*=}"; shift ;;
+        --skin)
+            [ "$#" -ge 2 ] || die "--skin richiede un valore (nitrogen|win11|win95)"
+            WANT_SKIN="$2"; shift 2 ;;
+        --skin=*) WANT_SKIN="${1#*=}"; shift ;;
         --minimal) MINIMAL=1; shift ;;
         --plan|--dry-run) PLAN_ONLY=1; shift ;;
         --skip-apt) SKIP_APT=1; shift ;;
@@ -204,7 +210,17 @@ if [ -n "$WANT_TERMINAL" ]; then
     esac
 fi
 
-if [ -n "$THEME$ENABLE_ZRAM$ENABLE_SWAPPINESS$ENABLE_GRUB_1S$ENABLE_TOUCH$WANT_LOOKSWITCHER$WANT_XPQ4$WANT_TERMINAL$XKB_LAYOUT$WANT_BROWSER$WANT_QPDFVIEW$WANT_FREETUBE$SWAPPINESS_VALUE" ] ||
+if [ -n "$WANT_SKIN" ]; then
+    WANT_SKIN="${WANT_SKIN,,}"
+    case "$WANT_SKIN" in
+        nitrogen) WANT_SKIN=nitrogen ;;
+        win11|windows11) WANT_SKIN=win11 ;;
+        win95|windows95|win95-dark) WANT_SKIN=win95 ;;
+        *) die "Valore --skin non valido: $WANT_SKIN (nitrogen|win11|win95)" ;;
+    esac
+fi
+
+if [ -n "$THEME$ENABLE_ZRAM$ENABLE_SWAPPINESS$ENABLE_GRUB_1S$ENABLE_TOUCH$WANT_LOOKSWITCHER$WANT_XPQ4$WANT_TERMINAL$WANT_SKIN$XKB_LAYOUT$WANT_BROWSER$WANT_QPDFVIEW$WANT_FREETUBE$SWAPPINESS_VALUE" ] ||
     [ "$MINIMAL" -eq 1 ]; then
     PARAM_FLAGS=1
 fi
@@ -507,6 +523,12 @@ load_saved_options() {
             if [ ! -s "$CONFIG/icewm/theme-name" ]; then THEME="$value"; fi
             ;;
     esac
+    value="$(option_value SKIN || true)"
+    case "$value" in
+        nitrogen) WANT_SKIN=nitrogen ;;
+        win11|windows11) WANT_SKIN=win11 ;;
+        win95|windows95|win95-dark) WANT_SKIN=win95 ;;
+    esac
     value="$(option_value KEYBOARD || true)"
     if [[ "$value" =~ ^[a-z]{2}(-[a-zA-Z0-9]+)?(,[a-z]{2}(-[a-zA-Z0-9]+)?)*$ ]]; then
         XKB_LAYOUT="$value"
@@ -632,6 +654,22 @@ theme_label() {
         muted-crimson) printf 'Rosso tenue — Muted Crimson' ;;
         sage-emerald) printf 'Verde salvia — Sage Emerald' ;;
         *) printf '%s' "$1" ;;
+    esac
+}
+
+skin_dir() {
+    case "$1" in
+        win11) printf 'Windows11' ;;
+        win95) printf 'win95-dark' ;;
+        *) printf 'Nitrogen' ;;
+    esac
+}
+
+skin_label() {
+    case "$1" in
+        win11) printf 'Windows 11 (flat)' ;;
+        win95) printf 'Windows 95 scuro (win95-dark)' ;;
+        *) printf 'Nitrogen (Oxygen)' ;;
     esac
 }
 
@@ -1117,6 +1155,21 @@ if [ -z "$THEME" ]; then
             1) THEME="nordic-cobalt" ;;
             2) THEME="muted-crimson" ;;
             3) THEME="sage-emerald" ;;
+        esac
+    fi
+fi
+
+# Tema IceWM: Nitrogen (Oxygen classico), Windows 11 (flat) o win95-dark.
+if [ -z "$WANT_SKIN" ]; then
+    if [ "$ASSUME_YES" -eq 1 ] || [ ! -r /dev/tty ]; then
+        WANT_SKIN=nitrogen
+    else
+        note "Scegli il tema di IceWM: Nitrogen, Windows 11 (flat) o Windows 95 scuro."
+        choice="$(ask_choice "Tema IceWM (1=Nitrogen, 2=Windows 11, 3=Windows 95 scuro)" 1 1 2 3)"
+        case "$choice" in
+            2) WANT_SKIN=win11 ;;
+            3) WANT_SKIN=win95 ;;
+            *) WANT_SKIN=nitrogen ;;
         esac
     fi
 fi
@@ -2591,8 +2644,10 @@ configure_touchscreen() {
 log "Installazione temi, template e script in $SHARE..."
 mkdir -p "$SHARE/themes" "$SHARE/templates" "$SHARE/wallpapers" "$SHARE/scripts" "$SHARE/icons" "$SHARE/logo" "$BIN"
 cp -a "$REPO_DIR/configs/themes/." "$SHARE/themes/"
-mkdir -p "$SHARE/themes/Nitrogen"
-cp -a "$REPO_DIR/configs/icewm/themes/Nitrogen/." "$SHARE/themes/Nitrogen/"
+for _skin in Nitrogen Windows11 win95-dark; do
+    mkdir -p "$SHARE/themes/$_skin"
+    cp -a "$REPO_DIR/configs/icewm/themes/$_skin/." "$SHARE/themes/$_skin/"
+done
 install -d "$SHARE/templates/icewm"
 for _f in preferences menu keys startup winoptions theme; do
     install -m 0644 "$REPO_DIR/configs/icewm/$_f" "$SHARE/templates/icewm/$_f"
@@ -2687,20 +2742,23 @@ if [ -d "$CONFIG/applications" ]; then
     rmdir "$CONFIG/applications" 2>/dev/null || true
 fi
 
-# IceWM legge ~/.icewm. Il tema Nitrogen resta intatto (GPL-2, COPYING).
+# IceWM legge ~/.icewm. I temi restano intatti (Nitrogen: GPL-2, COPYING).
 mkdir -p "$ICEWM_HOME/themes"
-rm -rf "$ICEWM_HOME/themes/Nitrogen"
-cp -a "$REPO_DIR/configs/icewm/themes/Nitrogen" "$ICEWM_HOME/themes/Nitrogen"
-chmod -R u+rwX "$ICEWM_HOME/themes/Nitrogen" 2>/dev/null || true
+for _skin in Nitrogen Windows11 win95-dark; do
+    rm -rf "$ICEWM_HOME/themes/$_skin"
+    cp -a "$REPO_DIR/configs/icewm/themes/$_skin" "$ICEWM_HOME/themes/$_skin"
+    chmod -R u+rwX "$ICEWM_HOME/themes/$_skin" 2>/dev/null || true
+done
 install -m 0644 "$REPO_DIR/configs/icewm/preferences" "$ICEWM_HOME/preferences"
 install -m 0644 "$REPO_DIR/configs/icewm/menu" "$ICEWM_HOME/menu"
 install -m 0644 "$REPO_DIR/configs/icewm/keys" "$ICEWM_HOME/keys"
 install -m 0644 "$REPO_DIR/configs/icewm/winoptions" "$ICEWM_HOME/winoptions"
-install -m 0644 "$REPO_DIR/configs/icewm/theme" "$ICEWM_HOME/theme"
 install -m 0755 "$REPO_DIR/configs/icewm/startup" "$ICEWM_HOME/startup"
+printf 'Theme = "%s/default.theme"\n' "$(skin_dir "$WANT_SKIN")" > "$ICEWM_HOME/theme"
 printf '%s\n' "$THEME" > "$CONFIG/icewm/theme-name"
+printf '%s\n' "$WANT_SKIN" > "$CONFIG/icewm/skin-name"
 printf '%s\n' "$WANT_TERMINAL" > "$CONFIG/icewm/terminal"
-chmod 0644 "$CONFIG/icewm/theme-name" "$CONFIG/icewm/terminal" 2>/dev/null || true
+chmod 0644 "$CONFIG/icewm/theme-name" "$CONFIG/icewm/skin-name" "$CONFIG/icewm/terminal" 2>/dev/null || true
 
 configure_keyboard
 configure_touchscreen
@@ -3022,6 +3080,7 @@ SWAPPINESS_ENABLED=$ENABLE_SWAPPINESS
 SWAPPINESS_VALUE=$SWAPPINESS_VALUE
 GRUB_TIMEOUT=$ENABLE_GRUB_1S
 THEME=$THEME
+SKIN=$WANT_SKIN
 BROWSER=$WANT_BROWSER
 QPDFVIEW=$WANT_QPDFVIEW
 FREETUBE=$WANT_FREETUBE
@@ -3056,7 +3115,7 @@ log "Verifica finale..."
 [ -f "$SHARE/wallpapers/$THEME.png" ] || die "sfondo del tema mancante."
 [ -f "$HOME/.icewm/menu" ] || die "menu IceWM mancante."
 [ -f "$HOME/.icewm/preferences" ] || die "preferences IceWM mancante."
-[ -f "$HOME/.icewm/theme" ] || die "tema Nitrogen non configurato."
+[ -f "$HOME/.icewm/theme" ] || die "skin IceWM non configurata."
 [ -f "$SHARE/VERSION" ] || die "VERSION mancante."
 [ -f "$SHARE/version-info" ] || die "version-info mancante."
 [ -r "${XDG_DATA_HOME:-$HOME/.local/share}/icons/icewm-q4os/index.theme" ] || die "icon theme icewm-q4os mancante."
@@ -3089,7 +3148,7 @@ cat <<EOF
 
 ${C_GREEN}${C_BOLD}Installazione completata.${C_RESET}
 
-  Tema attivo ........ $(theme_label "$THEME") + Nitrogen
+  Tema attivo ........ $(theme_label "$THEME") + $(skin_label "$WANT_SKIN")
   Desktop ............ IceWM X11 (taskbar nativa)
   Terminale .......... $([ "$WANT_TERMINAL" = "terminator" ] && echo "Terminator (evoluto, più risorse)" || echo "xterm (leggero, default)")
   Trinity ............ $([ "$WANT_LOOKSWITCHER" -eq 1 ] && echo "LookSwitcher installato (solo sessione Trinity)" || echo "invariato")
@@ -3124,7 +3183,7 @@ ${C_BOLD}Prossimi passi${C_RESET}
   2. Al login Q4OS scegli la sessione ${C_BOLD}IceWM${C_RESET}.
      Se non compare: da console usa
        startx /usr/local/libexec/icewm-q4os/icewm-session
-  3. Al primo avvio parte il desktop IceWM con tema Nitrogen e sfondo.
+  3. Al primo avvio parte il desktop IceWM con la skin scelta e lo sfondo.
   4. Se qualcosa non va:
        icewm-doctor --fix
 

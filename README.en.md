@@ -79,7 +79,7 @@ ICEWM_Q4OS_FORCE_FULL=1 ./install.sh
 
 ## Nitrogen theme
 
-Mandatory IceWM theme: **Nitrogen 1.8** by **jcsl and Marcus Moeller**,
+Default IceWM theme: **Nitrogen 1.8** by **jcsl and Marcus Moeller**,
 inspired by KDE Oxygen.
 
 - Page: https://www.opendesktop.org/s/Window-Managers/p/1018258
@@ -87,6 +87,18 @@ inspired by KDE Oxygen.
 - Original XPM files are not modified.
 - Wallpapers/icons follow the three project palettes: Nordic Cobalt (blue),
   Muted Crimson (red), Sage Emerald (green).
+
+The installer also lets you pick the **IceWM skin**:
+
+```sh
+./install.sh --skin nitrogen   # default, classic Oxygen
+./install.sh --skin win11      # Windows 11 flat, lightweight
+./install.sh --skin win95      # win95-dark, third theme
+```
+
+`win95-dark` is the dark variant of the `win95` theme by **Christoffer
+Tibell**: https://brottsie.eu/win95-dark/ — upstream has no license file;
+files are bundled unmodified.
 
 > 🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛
 

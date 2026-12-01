@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  icewm-audio-key - cambia volume dal demone keyd, anche in Cage.
+#  icewm-audio-key - cambia volume da IceWM o dal demone keyd.
 #
-#  keyd gira come root e non ha il bus PipeWire dell'utente: questo helper
-#  trova la sessione grafica attiva e esegue wpctl/pactl come utente.
+#  keyd gira come root e non ha il bus audio dell'utente: questo helper
+#  trova la sessione grafica attiva e esegue wpctl/pactl/amixer come utente.
 # =============================================================================
 set -u
 
@@ -16,10 +16,20 @@ esac
 # Sessione grafica attiva (seat0), indipendente dal nome utente.
 session_user="$(loginctl list-sessions --no-legend 2>/dev/null |
     awk '$4 == "seat0" { print $3; exit }')"
-[ -n "$session_user" ] || exit 0
-uid="$(id -u "$session_user" 2>/dev/null)" || exit 0
-runtime="/run/user/$uid"
-[ -d "$runtime" ] || exit 0
+if [ -z "$session_user" ]; then
+    session_user="$(find /run/user -maxdepth 2 -name bus -type s 2>/dev/null |
+        head -n1 | cut -d/ -f4 | xargs -r getent passwd | cut -d: -f1)"
+fi
+uid="$(id -u "${session_user:-}" 2>/dev/null)" || uid=""
+runtime="/run/user/${uid:-}"
+if [ -z "$session_user" ] || [ -z "$uid" ] || [ ! -d "$runtime" ]; then
+    case "$action" in
+        up) amixer -q sset Master 5%+ ;;
+        down) amixer -q sset Master 5%- ;;
+        mute) amixer -q sset Master toggle ;;
+    esac
+    exit 0
+fi
 
 run_as_user() {
     if command -v runuser >/dev/null 2>&1; then
@@ -46,5 +56,11 @@ elif run_as_user sh -c 'command -v pactl >/dev/null 2>&1'; then
         up) run_as_user pactl set-sink-volume @DEFAULT_SINK@ +5% ;;
         down) run_as_user pactl set-sink-volume @DEFAULT_SINK@ -5% ;;
         mute) run_as_user pactl set-sink-mute @DEFAULT_SINK@ toggle ;;
+    esac
+else
+    case "$action" in
+        up) amixer -q sset Master 5%+ ;;
+        down) amixer -q sset Master 5%- ;;
+        mute) amixer -q sset Master toggle ;;
     esac
 fi

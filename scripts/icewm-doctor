@@ -123,15 +123,20 @@ for f in preferences menu keys startup winoptions theme; do
 done
 [ -x "$ICEWM_HOME/startup" ] || warn "~/.icewm/startup non eseguibile"
 
-if [ -d "$ICEWM_HOME/themes/Nitrogen" ] || [ -d /usr/share/icewm/themes/Nitrogen ]; then
-    ok "tema Nitrogen presente"
-else
-    fail "tema Nitrogen mancante (reinstalla)"
+skin="Nitrogen"
+if [ -r "$ICEWM_HOME/theme" ]; then
+    skin="$(sed -n 's/^Theme *= *"\([^"/]*\)\/.*/\1/p' "$ICEWM_HOME/theme" | head -n1)"
+    [ -n "$skin" ] || skin="Nitrogen"
 fi
-if [ -r "$ICEWM_HOME/theme" ] && grep -q 'Nitrogen' "$ICEWM_HOME/theme"; then
-    ok "tema attivo: Nitrogen"
+if [ -d "$ICEWM_HOME/themes/$skin" ] || [ -d "/usr/share/icewm/themes/$skin" ]; then
+    ok "skin IceWM presente: $skin"
 else
-    warn "tema Nitrogen non selezionato in ~/.icewm/theme"
+    fail "skin IceWM mancante: $skin (reinstalla)"
+fi
+if [ -r "$ICEWM_HOME/theme" ] && grep -qF "\"$skin/" "$ICEWM_HOME/theme"; then
+    ok "skin attiva: $skin"
+else
+    warn "skin non selezionata in ~/.icewm/theme"
 fi
 
 # Menu

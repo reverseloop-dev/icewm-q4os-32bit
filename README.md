@@ -56,7 +56,7 @@ comportamenti possono cambiare senza preavviso.
 
 ## Tema Nitrogen
 
-Tema IceWM obbligatorio: **Nitrogen 1.8** di **jcsl e Marcus Moeller**,
+Tema IceWM predefinito: **Nitrogen 1.8** di **jcsl e Marcus Moeller**,
 ispirato a KDE Oxygen.
 
 - Pagina: https://www.opendesktop.org/s/Window-Managers/p/1018258
@@ -64,6 +64,18 @@ ispirato a KDE Oxygen.
 - Gli XPM originali non vengono modificati.
 - Sfondi e icone seguono le tre palette del progetto:
   Nordic Cobalt (blu), Muted Crimson (rosso tenue), Sage Emerald (verde salvia).
+
+In fase di installazione si sceglie anche la **skin IceWM**:
+
+```sh
+./install.sh --skin nitrogen   # default, Oxygen classico
+./install.sh --skin win11      # Windows 11 flat, leggero
+./install.sh --skin win95      # win95-dark, terzo tema
+```
+
+`win95-dark` è la variante scura del tema `win95` di **Christoffer Tibell**:
+https://brottsie.eu/win95-dark/ — upstream senza file di licenza; file
+inclusi non modificati.
 
 > 🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛🟨⬛
 
