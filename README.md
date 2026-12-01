@@ -91,6 +91,8 @@ usa Falkon o NetSurf.
 
 - Q4OS/Trinity 32-bit o Debian i386 con Trinity installato.
 - Utente normale con `sudo`.
+- `curl` e `git` per il bootstrap one-liner
+  (`sudo apt install curl git`).
 - Connessione Internet per APT e per XPq4/add-on.
 
 ## Piano tecnico

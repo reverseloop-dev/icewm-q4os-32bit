@@ -91,6 +91,8 @@ lowest memory use.
 
 - Q4OS/Trinity 32-bit or Debian i386 with Trinity installed.
 - Normal user with `sudo`.
+- `curl` and `git` for the bootstrap one-liner
+  (`sudo apt install curl git`).
 - Internet access for APT, XPq4 and add-ons.
 
 ## Technical plan
