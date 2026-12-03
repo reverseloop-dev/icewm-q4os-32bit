@@ -31,6 +31,7 @@ swappiness, riduce i processi TDE e aggiunge XPq4 e LookSwitcher.
   - compositing ed effetti di Twin disattivati;
   - desktop senza icone e senza ripristino sessione;
   - trim di klipper, kaccess, kmix, artsd, kdeconnect, welcome-screen;
+  - pannello kicker e sfondo garantiti da un hook in `starttde`;
   - UI di rete disattivata di default (`nmcli`/`nmtui`).
 - **XPq4** (tema Windows XP per Trinity) e **LookSwitcher**.
 - Login predefinito **Trinity**.

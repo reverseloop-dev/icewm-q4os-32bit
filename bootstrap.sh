@@ -11,7 +11,7 @@ set -euo pipefail
 REPO_URL="https://github.com/reverseloop-dev/icewm-q4os-32bit.git"
 REPO_HTTPS="https://github.com/reverseloop-dev/icewm-q4os-32bit"
 CACHE="${TRINITY_Q4OS_CACHE:-$HOME/.cache/trinity-q4os-32bit-src}"
-MANIFEST_SHA256="c65808534f30d815d19ae595289c1e43221aaa3321548b715cca3f71e48a5b19"
+MANIFEST_SHA256="6e821068c35825e3e7cb22285e2a588c3dacf68f69e89e588be7aee273839f2e"
 
 die() { printf '[trinity-q4os] ERRORE: %s\n' "$*" >&2; exit 1; }
 

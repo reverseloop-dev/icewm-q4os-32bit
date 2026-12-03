@@ -245,6 +245,7 @@ esac
 [ "$ENABLE_ZRAM" -eq 1 ] && pkgs+=(zram-tools)
 [ "$WANT_ADDONS" -eq 1 ] && pkgs+=(firefox-esr curl ca-certificates)
 [ "$LOCK_MODE" = slock ] && pkgs+=(slock)
+pkgs+=(feh)
 have python3 || pkgs+=(python3)
 if [ "${#pkgs[@]}" -gt 0 ]; then
     log "Installazione: ${pkgs[*]}"
@@ -312,7 +313,8 @@ ok "Servizi opzionali disattivati."
 # -----------------------------------------------------------------------------
 cfg_set() {
     local file="$1" group="$2" key="$3" value="$4"
-    if have kwriteconfig; then
+    # kwriteconfig codifica le chiavi con [] (%5b): usa il writer diretto.
+    if have kwriteconfig && [[ "$key" != *"["* ]]; then
         kwriteconfig --file "$file" --group "$group" --key "$key" "$value" >/dev/null 2>&1 || true
     else
         python3 - "$TDE_CFG/$file" "$group" "$key" "$value" <<'PY'
@@ -375,15 +377,41 @@ cfg_set kdeglobals General XftAntialias false
 cfg_set kdeglobals General SoundSystem ""
 # Desktop: nessuna icona, sfondo gia' pronto.
 cfg_set kdesktoprc Desktop ShowIcons false
-cfg_set kdesktoprc Background CommonBackground true
-cfg_set kdesktoprc Background Mode 0
+cfg_set kdesktoprc Background CommonBackground false
+cfg_set ksplashrc KSplash Theme None
+cfg_set ksplashrc KSplash Engine none
 cfg_set kdesktoprc ScreenSaver Enabled false
 cfg_set kdesktoprc ScreenSaver Lock false
 cfg_set kdesktoprc ScreenSaver DelaySaverStart false
-[ -n "$WALLPAPER" ] && cfg_set kdesktoprc Background Wallpaper "$WALLPAPER"
+# Q4OS/Trinity usa il gruppo [Desktop0], non [Background].
+cfg_set kdesktoprc Desktop0 BackgroundMode NoBackground
+cfg_set kdesktoprc Desktop0 Color1 "7,13,26"
+if [ -n "$WALLPAPER" ]; then
+    cfg_set kdesktoprc Desktop0 Wallpaper "$WALLPAPER"
+    cfg_set kdesktoprc Desktop0 "Wallpaper[\$e]" "$WALLPAPER"
+fi
+cfg_set kdesktoprc Desktop0 WallpaperMode ScaleAndCrop
+# Rimuove chiavi vecchie/codificate che tengono il fondo blu.
+if [ -r "$TDE_CFG/kdesktoprc" ]; then
+    sed -i '/^Wallpaper%5b.*=/d' "$TDE_CFG/kdesktoprc"
+    python3 - "$TDE_CFG/kdesktoprc" <<'PY' 2>/dev/null || true
+import sys
+p = sys.argv[1]
+lines = open(p, encoding="utf-8", errors="replace").read().splitlines()
+out, group = [], None
+for line in lines:
+    s = line.strip()
+    if s.startswith("[") and s.endswith("]"):
+        group = s[1:-1]
+    if group == "Background" and s.startswith("Mode="):
+        continue
+    out.append(line)
+open(p, "w", encoding="utf-8").write("\n".join(out) + "\n")
+PY
+fi
 # Meno demoni e servizi TDE.
 cfg_set kdedrc General CheckSycoca false
-cfg_set kdedrc General Autoload false
+cfg_set kdedrc General Autoload true
 cfg_set klipperrc General AutoStart false
 cfg_set klipperrc General SyncClipboards false
 cfg_set kaccessrc General Enabled false
@@ -414,7 +442,22 @@ if [ "$KEEP_NETWORK_UI" -eq 1 ]; then
 else
     hide_autostart nm-applet.desktop
 fi
-ok "Autostart ridotto."
+# emptySession non avvia il pannello: fallback XDG affidabile.
+cat > "$CONFIG/autostart/trinity-kicker.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Trinity panel
+Exec=/opt/trinity/bin/kicker
+Terminal=false
+EOF
+cat > "$CONFIG/autostart/zz-trinity-q4os-trim.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Trinity Q4OS trim RAM
+Exec=$BIN/trinity-q4os-trim
+Terminal=false
+EOF
+ok "Autostart ridotto e pannello kicker garantito."
 
 # Trim dei processi TDE avviati da tdeinit/ksmserver.
 mkdir -p "$BIN" "$TDEHOME/Autostart" "$CONFIG/trinity-q4os"
@@ -424,6 +467,15 @@ cat > "$BIN/trinity-q4os-trim" <<'EOF'
 # Trim dei processi Trinity non essenziali sui PC con 256 MB.
 set -u
 sleep 5
+# Con loginMode=emptySession TDE non ripristina kicker: avvialo sempre.
+if ! pgrep -x kicker >/dev/null 2>&1; then
+    DISPLAY=${DISPLAY:-:0} setsid /opt/trinity/bin/kicker >/dev/null 2>&1 &
+fi
+# Fallback sfondo se kdesktop non applica il wallpaper.
+wall="${XDG_DATA_HOME:-$HOME/.local/share}/trinity-q4os/wallpapers/nordic-cobalt.png"
+if command -v feh >/dev/null 2>&1 && [ -f "$wall" ]; then
+    DISPLAY=${DISPLAY:-:0} feh --no-fehbg --bg-fill "$wall" >/dev/null 2>&1 || true
+fi
 keep_network="$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/trinity-q4os/keep-network-ui" 2>/dev/null || echo 0)"
 killp() { pkill -x "$1" >/dev/null 2>&1 || true; }
 killf() { pgrep -f "$1" 2>/dev/null | xargs -r kill >/dev/null 2>&1 || true; }
@@ -448,9 +500,39 @@ Type=Application
 Name=Trinity Q4OS trim RAM
 Exec=$BIN/trinity-q4os-trim
 Terminal=false
-X-TDE-autostart-after=panel
 EOF
 ok "Trim sessione: klipper, kaccess, kmix, artsd, kdeconnect, welcome, rete UI."
+
+# Hook in starttde: con emptySession TDE non avvia kicker e resta sul blu.
+cat > "$BIN/trinity-q4os-session" <<'EOF'
+#!/bin/sh
+# Avvia pannello e sfondo dopo che tdeinit/ksmserver sono pronti.
+export PATH="/opt/trinity/bin:/usr/local/bin:/usr/bin:/bin:/usr/games"
+sleep 3
+if ! pgrep -x kicker >/dev/null 2>&1; then
+    DISPLAY=${DISPLAY:-:0} /opt/trinity/bin/kicker >/dev/null 2>&1 &
+fi
+sleep 2
+wall="${XDG_DATA_HOME:-$HOME/.local/share}/trinity-q4os/wallpapers/nordic-cobalt.png"
+if command -v feh >/dev/null 2>&1 && [ -f "$wall" ]; then
+    DISPLAY=${DISPLAY:-:0} feh --no-fehbg --bg-fill "$wall" >/dev/null 2>&1 || true
+fi
+exec "$HOME/.local/bin/trinity-q4os-trim"
+EOF
+chmod 0755 "$BIN/trinity-q4os-session"
+if ! grep -q 'trinity-q4os session hook' /opt/trinity/bin/starttde 2>/dev/null; then
+    sudo cp -a /opt/trinity/bin/starttde /opt/trinity/bin/starttde.trinity-q4os-orig
+    sudo python3 - <<'PY'
+p = "/opt/trinity/bin/starttde"
+s = open(p, encoding="utf-8").read()
+hook = ('# trinity-q4os session hook\n'
+        '( sleep 8; "$HOME/.local/bin/trinity-q4os-session" >/dev/null 2>&1 & ) &\n')
+if "# trinity-q4os session hook" not in s:
+    s = s.replace("$TDEDIR/bin/tdeinit_phase1", hook + "$TDEDIR/bin/tdeinit_phase1", 1)
+    open(p, "w", encoding="utf-8").write(s)
+PY
+    ok "Hook sessione installato in starttde (backup .trinity-q4os-orig)."
+fi
 
 # Locker TDE: ~28 MB anche da sbloccato. Sotto 512 MB usiamo slock.
 if [ "$LOCK_MODE" = slock ]; then

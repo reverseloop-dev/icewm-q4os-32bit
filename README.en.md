@@ -31,6 +31,7 @@ and swappiness, trims TDE processes, and adds XPq4 and LookSwitcher.
   - Twin compositing and effects disabled;
   - desktop icons and session restore disabled;
   - trim of klipper, kaccess, kmix, artsd, kdeconnect, welcome-screen;
+  - kicker panel and wallpaper guaranteed by a `starttde` hook;
   - network UI disabled by default (`nmcli`/`nmtui`).
 - **XPq4** (Windows XP theme for Trinity) and **LookSwitcher**.
 - Default login: **Trinity**.

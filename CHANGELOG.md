@@ -13,6 +13,8 @@ Tutte le modifiche importanti del progetto. Formato ispirato a Keep a Changelog.
 - **Trinity estrema**: compositing ed effetti off, desktop senza icone,
   niente ripristino sessione, trim di klipper/kaccess/kmix/artsd/kdeconnect/
   welcome-screen, UI rete opzionale.
+- **Fix schermo blu**: avvio forzato di kicker via hook in `starttde`,
+  splash Q4OS disattivato, sfondo in `[Desktop0]` con fallback `feh`.
 - **XPq4** e **LookSwitcher** portati dallo script labwc-q4os.
 - journald volatile, timer e servizi opzionali disattivati.
 - Sfondi aggiornati con logo **32bit-q4os rebirth**.
